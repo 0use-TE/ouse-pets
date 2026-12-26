@@ -1,4 +1,5 @@
 'use strict';
+const host = window.koudeHost;
 const $ = s => document.querySelector(s);
 const game=$('#game'), pet=$('#pet'), actor=$('#animal'), shadow=$('#shadow');
 const ctx=pet.getContext('2d'), atlas=new Image(), food=$('#food'), marker=$('#target');
@@ -10,13 +11,42 @@ const frames={
 };
 const labels={idle:'发呆中',front:'看着你',walk:'散步中',pat:'好开心',sniff:'闻一闻',flat:'趴平中',sleep:'睡着了',feed:'找吃的',eat:'好好吃',held:'抱抱中',roll:'打个滚'};
 let w,h,base,size,x,goal,dir=1,mode='idle',age=0,phase=0,drag=null,full=false;
+let stroll=null, napDuration=0;
 let likes=3, sound=false, audio, previous=0;
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const bound=n=>clamp(n,size*.54,w-size*.54);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let dropHeight=0,dropSpeed=0;
+// perch 是用户放下时离任务栏的高度，缩小窗口时只限制显示位置。
+let perch=0,dropHeight=0,dropSpeed=0;
+const feetY=()=>Math.max(Math.min(base,size*.9),base-perch);
+const heldY=()=>clamp(drag.y+drag.grip,Math.min(base,size*.9),base);
+function restoreSpot(spot){
+  if(Number.isFinite(spot?.x))x=goal=bound(w*spot.x);
+  if(Number.isFinite(spot?.up))perch=Math.max(0,spot.up);
+}
+function descend(){
+  if(!perch)return;
+  dropHeight+=base-feetY();
+  dropSpeed=0;
+  perch=0;
+}
+function settle(){
+  const feet=heldY(), near=size*34/213;
+  let target=feet, distance=Infinity;
+  if(base-feet<near)target=base;
+  else for(const win of document.querySelectorAll('.win:not([hidden])')){
+    const r=win.getBoundingClientRect(), dy=r.top-feet;
+    if(x<=r.left||x>=r.right||r.top<size*.9||r.top>=base||dy<=-2*near||dy>=3*near)continue;
+    if(Math.abs(dy)<distance){target=r.top;distance=Math.abs(dy)}
+  }
+  perch=base-target;
+  dropHeight=reduced.matches?0:Math.max(0,target-feet);
+  dropSpeed=0;
+  goal=x;
+}
 function resize(){
-  const ratio=x==null ? .36 : x/w, dest=goal==null?ratio:goal/w;
+  idleFrame=-1;
+  const ratio=x==null ? (host?.startX() ?? .36) : x/w, dest=goal==null?ratio:goal/w;
   w=game.clientWidth;h=game.clientHeight;
   // Jimi's standing sprite is 213px wide at native scale. Match its
   // pixel snapping, then halve the visible width without stretching the face.
@@ -36,6 +66,7 @@ function positionFood(){
   food.style.left=clamp(goal+dir*size*.53,size*.12,w-size*.12)+'px';
 }
 function hearts(){
+  if(host)return host.save(likes);
   $('#hearts').innerHTML=icon('heart').repeat(likes)+icon('empty').repeat(5-likes);
   $('#hearts').setAttribute('aria-label','开心值 '+likes+' / 5');
 }
@@ -50,13 +81,33 @@ function sfx(freq=540,end=790){
   gain.gain.exponentialRampToValueAtTime(.0001,t+.145);osc.connect(gain).connect(audio.destination);
   osc.start();osc.stop(t+.15);
 }
-function change(next){
-  if(full&&next!=='roll'){likes=0;full=false;hearts()}
-  mode=next;age=0;
+const koudeFaces=createKoudeFaces(atlas,frames);
+function showKoudeFace(key){
+  if(!Object.hasOwn(koudeFaces.names,key)||drag||mode==='feed'||mode==='eat')return;
+  change('emote',key);
+  if(!host)$('#status').textContent=koudeFaces.names[key];
+}
+function updateMenu(next){
   $('#status').textContent=labels[next];
   const selected=next==='eat'?'feed':next;
   for(const b of buttons)b.classList.toggle('active',b.dataset.action===selected);
   $('[data-action=sleep] span').textContent=next==='sleep'?'叫醒':'睡觉';
+}
+function change(next,face){
+  if(full&&next!=='roll'&&next!=='emote'){likes=0;full=false;hearts()}
+  if(next==='idle')nextIdle();
+  if(next==='pat' && !face)face=likes>=4?'heart':'happy';
+  if(next==='eat')face='chew';
+  if(face)actor.dataset.face=face;
+  else delete actor.dataset.face;
+  mode=next;age=0;idleFrame=-1;
+  stroll=null;napDuration=0;
+  delete actor.dataset.idle;
+  delete actor.dataset.gait;
+  actor.dataset.mode=mode;
+  host?.event(next);
+  if(!host&&next!=='emote')updateMenu(next);
+
   marker.hidden=true;food.hidden=!['feed','eat'].includes(next);
   $('#reaction').innerHTML=next==='sleep'?'<i class="zzz">z Z</i>':
     ['pat','eat','roll'].includes(next)?'<i>'+icon('heart')+'</i>':'';
@@ -66,6 +117,31 @@ function change(next){
 function go(to,kind='walk'){
   goal=bound(to);dir=goal>=x?1:-1;
   marker.style.left=goal+'px';positionFood();change(kind);
+}
+// 只有自己睡着才会定时醒来，手动睡觉、挨着睡和专注由原来的指令控制。
+function nap(){
+  change('sleep');
+  napDuration=45+Math.random()*20;
+}
+// 醒着时慢慢走一小段，停下后就地入睡。
+function strollTo(to){
+  go(to);
+  const speed=size*(reduced.matches?.58:.7+Math.random()*.12);
+  stroll={speed:Math.max(speed,Math.abs(goal-x)/6)};
+}
+function wander(){
+  const limits=host ? host.walkBounds(bound(0),bound(w)) : [bound(0),bound(w)];
+  if(!limits)return false;
+  const [left,right]=limits, before=x-left, ahead=right-x;
+  const room=Math.max(before,ahead);
+  if(room<size*.4)return false;
+  const gentle=reduced.matches;
+  const min=Math.min(room,size*(gentle?1.5:2));
+  const side=before<min ? 1 : ahead<min ? -1 : Math.random()<.6 ? dir : -dir;
+  const max=Math.min(side<0?before:ahead,size*(gentle?2.5:3.6));
+  const distance=min+Math.random()*(max-min);
+  strollTo(x+side*distance);
+  return true;
 }
 function act(a,snack='apple'){
   if(drag)return;
@@ -80,100 +156,228 @@ function act(a,snack='apple'){
   else change(a);
 }
 function update(dt){
-  if(dropHeight>0){dropSpeed+=2100*dt;dropHeight=Math.max(0,dropHeight-dropSpeed*dt)}
+  if(dropHeight>0){
+    dropSpeed+=2100*dt;
+    dropHeight=reduced.matches?0:Math.max(0,dropHeight-dropSpeed*dt);
+    if(dropHeight>0)return;
+  }
   age+=dt;
+  const held=host?.update(dt);
+  if(napDuration && age>=napDuration && !held)return change('idle');
+  if(mode==='idle'&&age>=idle.duration){
+    if(!held && !perch && wander())return;
+    return nap();
+  }
+  if(held)return;
   if(mode==='walk'||mode==='feed'){
-    const travel=Math.min(Math.abs(goal-x),dt*Math.max(96,size)*(mode==='walk' ? 1.14 : 1.34));
-    phase+=travel/size*Math.PI*6;
+    const remaining=Math.abs(goal-x);
+    let speed=(host?.speed() ?? 1)*Math.max(96,size)*(mode==='walk' ? 1.14 : 1.34);
+    if(stroll){
+      speed=stroll.speed*Math.min(1,.38+age*3,.38+remaining/size*2.5);
+    }
+    const travel=Math.min(remaining,dt*speed);
+    phase=(phase+travel/(size*stepLength)*2*Math.PI)%(2*Math.PI);
     x+=travel*Math.sign(goal-x);
-    if(Math.abs(goal-x)<.1)change(mode==='feed'?'eat':'front');
+    if(Math.abs(goal-x)<.1){
+      x=goal;
+      if(stroll)return nap();
+      change(mode==='feed'?'eat':'front');
+    }
   }else if(mode==='pat'||mode==='eat'){
     if(age>1.7)change(full?'roll':'front');
   }else if(mode==='roll'&&age>1.05)change('front');
-  else if((mode==='sniff'||mode==='front')&&age>2.6)change('idle');
-  else if(mode==='idle'&&age>10){
-    if(!reduced.matches&&Math.random()<.5)go(x+(x>w*.65?-1:1)*size*1.3);
-    else change(Math.random()<.55?'sniff':'front');
-  }
+  else if(mode==='emote' && age>=3)change('idle');
+  else if((mode==='sniff'&&age>2.6) || (mode==='front'&&age>1.3))change('idle');
 }
+
+// 一袋动作播完再洗牌，跨轮也不连播同一段。中途被抱起、喂食后继续下一段。
+const idle=createKoudeIdle(atlas,frames);
+let idleBag=[], idleKey, idleFrame=-1;
+nextIdle();
+function nextIdle(){
+  if(!idleBag.length){
+    idleBag=idle.keys.slice();
+    for(let i=idleBag.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [idleBag[i],idleBag[j]]=[idleBag[j],idleBag[i]];
+    }
+  }
+  if(idleBag[0]===idleKey && idleBag.length>1)idleBag.push(idleBag.shift());
+  idleKey=idleBag.shift();
+  idleFrame=-1;
+}
+
 // Coordinates are local to the side-view tile. Draw four moving legs behind
 // the belly. During stance each foot travels backwards at the ground speed.
-const torso = new Path2D('M0 0 H430 V271 H307 V230 H297 V222 H280 V218 H260 V222 H229 V228 H210 V233 H156 V230 H116 V233 H94 V229 H63 V233 H0 Z');
+const stepLength=.4;
+const torso = new Path2D('M0 0 H405 L378 103 L306 169 L301 223 H280 V217 H260 V222 H229 V228 H210 V233 H156 V230 H116 V233 H94 V229 H63 V233 H0 Z');
+const muzzle = new Path2D('M226 120 L375 71 H430 V271 H330 V224 L302 219 L266 198 Z');
+function lookAhead(){
+  // 步伐由路程决定，抬头和嗅闻则按时间交替，让四只脚在转头时继续迈步。
+  const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+  if(mode==='feed')return ease(Math.abs(goal-x)/size*1.8);
+  const t=(stroll?age*.76:age)%2.9;
+  return 1-ease((t-.65)/.5)*ease((2.05-t)/.5);
+}
 function stride(){
   ctx.save();
   ctx.scale(455/430,455/430);
   ctx.translate(-215,-271);
-  const strideLength=430*433/455/3;
-  const lift=Math.round(8*Math.abs(Math.sin(phase)));
+  const strideLength=430*433/455*stepLength;
+  const lift=Math.round((reduced.matches?4:stroll?6:10)*Math.sin(phase)**2);
   function leg(hip,offset,far){
     const fraction=(phase/(2*Math.PI)+offset)%1;
     const swing=Math.max(0,2*fraction-1);
     const reach=fraction<=.5?.25-fraction:-.25+.5*swing*swing*(3-2*swing);
     const foot=Math.round(hip+reach*strideLength);
-    const sole=270-(far?4:0)-Math.round(24*Math.sin(Math.PI*swing));
+    const sole=270-(far?5:0)-Math.round(28*Math.sin(Math.PI*swing));
     const knee=Math.round((hip+foot)*.5)+(hip<160?-8:6);
     const ankle=sole-15;
     const shade=far?'#b57666':'#efa992';
-    ctx.lineJoin='bevel';
-    for(const [color,width] of [['#211420',43],[shade,27]]){
+    ctx.lineJoin=ctx.lineCap='round';
+    for(const [color,width] of [['#211420',37],[shade,23]]){
       ctx.beginPath();
-      ctx.moveTo(hip,202-lift);ctx.lineTo(knee,232-lift);ctx.lineTo(foot,ankle-5);
+      ctx.moveTo(hip,202-lift);ctx.quadraticCurveTo(knee,225-lift,foot,ankle-4);
       ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+      const inset=color===shade?6:0;
+      ctx.beginPath();ctx.ellipse(foot+5,ankle,(far?20:23)-inset,15-inset,0,0,2*Math.PI);
+      ctx.fillStyle=color;ctx.fill();
     }
-    ctx.fillStyle='#211420';ctx.fillRect(foot-21,sole-29,45,25);ctx.fillRect(foot-17,sole-6,37,6);
-    ctx.fillStyle=shade;ctx.fillRect(foot-14,sole-29,29,21);
-    ctx.fillStyle=far?'#875648':'#bd7766';
-    ctx.fillRect(foot+5,sole-15,4,7);
+    ctx.strokeStyle=far?'#875648':'#bd7766';ctx.lineWidth=3;
+    for(const toe of [6,15]){
+      ctx.beginPath();ctx.moveTo(foot+toe-3,ankle);
+      ctx.quadraticCurveTo(foot+toe,ankle+2,foot+toe,ankle+7);ctx.stroke();
+    }
   }
   leg(120,.5,true);leg(212,0,true);leg(84,0,false);leg(251,.5,false);
-  ctx.translate(0,-lift);ctx.clip(torso);
+  ctx.translate(0,-lift);
+  // 以耳后为支点转头，胸口沿下巴的同一旋转轨迹补齐。
+  const up=lookAhead(), angle=.72*up;
+  const chinX=290+47*Math.cos(angle)+77*Math.sin(angle);
+  const chinY=158+77*Math.cos(angle)-47*Math.sin(angle);
+  ctx.beginPath();ctx.moveTo(268,170);ctx.lineTo(278,216);
+  ctx.quadraticCurveTo(309,225,chinX,chinY);
+  ctx.lineTo(324,140);ctx.closePath();
+  ctx.fillStyle='#f1cdbb';ctx.fill();
+  ctx.save();ctx.clip(torso);
   ctx.drawImage(atlas,53,752,430,271,0,0,430,271);
-  ctx.strokeStyle='#211420';ctx.lineWidth=13;ctx.stroke(new Path2D('M60 232 H95 V229 H116 V233 H156 V230 H210 V233 H229 V228 H260 V222 H280 V218 H292'));
+  ctx.strokeStyle='#211420';ctx.lineWidth=13;ctx.stroke(new Path2D('M60 232 H95 V229 H116 V233 H156 V230 H210 V233 H229 V228 H260 V222 H280 V218 H304'));
+  ctx.restore();
+  ctx.beginPath();ctx.moveTo(278,216);ctx.quadraticCurveTo(309,225,chinX,chinY);
+  ctx.lineWidth=9;ctx.strokeStyle='#211420';ctx.stroke();
+  actor.dataset.gait=up>.8?'forward':up<.2?'sniff':'turn';
+  ctx.translate(290,158);ctx.rotate(-angle);ctx.translate(-290,-158);
+  ctx.clip(muzzle);
+  ctx.drawImage(atlas,53,752,430,271,0,0,430,271);
   ctx.restore();
 }
 function draw(t){
   const carrying=drag?.dragging;
-  let top=base-dropHeight;
-  if(carrying)top=clamp(drag.y+size*.3,size*.72,base);
+  const floor=feetY(), top=carrying?heldY():Math.max(Math.min(base,size*.9),floor-dropHeight);
   actor.style.left=shadow.style.left=x+'px';actor.style.top=top+'px';
+  shadow.style.top=marker.style.top=food.style.top=floor+'px';
   const walking=mode==='walk'||mode==='feed';
+  if(mode==='eat')food.style.transform='translate(-50%,-100%) scale('+Math.max(0,1-Math.floor(age*3)/4)+')';
+  if(mode==='feed')food.style.transform='translate(-50%,-100%)';
+  if(actor.dataset.face){
+    const frame=reduced.matches?0:Math.floor(age/.09);
+    if(frame===idleFrame)return;
+    idleFrame=frame;
+    const sec=frame*.09;
+    const lift=mode==='pat'?Math.abs(Math.sin(sec*7))*12:(1-Math.cos(sec*3.5))*4;
+    if(mode==='eat')actor.dataset.face=sec<.85?'chew':sec<1.35?'lick':'happy';
+    const key=actor.dataset.face;
+    ctx.clearRect(0,0,520,420);
+    ctx.save();
+    ctx.translate(260,418);
+    ctx.scale(1.22,1.22+lift/285);
+    ctx.translate(-170,-285);
+    koudeFaces.draw(ctx,key,sec);
+    ctx.restore();
+    actor.dataset.pose='front';
+    shadow.style.opacity='1';
+    shadow.style.width=size*.78+'px';
+    return;
+  }
+  if(mode==='idle'||mode==='front'||mode==='sniff'){
+    const frame=Math.floor(age/(mode==='idle'?idle.step:.09));
+    if(frame===idleFrame)return;
+    idleFrame=frame;
+    ctx.clearRect(0,0,520,420);ctx.save();ctx.imageSmoothingEnabled=false;
+    ctx.translate(260,418);ctx.scale(dir,1);
+    const pose=mode==='idle' ? idle.draw(ctx,idleKey,frame)
+      : idle.draw(ctx,mode==='front'?'tilt':'sniff',8+frame,mode);
+    ctx.restore();
+    if(mode==='idle')actor.dataset.idle=idleKey;
+    actor.dataset.pose=pose;
+    shadow.style.opacity='1';
+    shadow.style.width=size*(pose==='sniff'?.62:pose==='front'?.72:.88)+'px';
+    return;
+  }
+  idleFrame=-1;
   const pose=walking?'walk':mode==='roll'||mode==='held'?'ball':mode;
+  if(actor.dataset.pose!==pose)actor.dataset.pose=pose;
   const [sx,sy,sw,sh,dw]=frames[pose];
   const jump=mode==='roll'?Math.sin(age/1.05*Math.PI)*100:0;
   shadow.style.opacity=carrying?'.35':String(1-jump/160);
   shadow.style.width=size*(pose==='ball'?.6:pose==='sniff'?.62:pose==='front'?.72:.88)+'px';
-  food.style.transform='translate(-50%,-100%) scale('+(mode==='eat'?Math.max(0,1-Math.floor(age*3)/4):1)+')';
   ctx.clearRect(0,0,520,420);ctx.save();ctx.imageSmoothingEnabled=false;
   ctx.translate(260,418-jump);ctx.scale(dir,1);
-  const breath=reduced.matches?0:Math.round(Math.sin(t*(pose==='sleep'?2.5:3.7))*3);
+  const breath=pose==='sleep' ? Math.round((1-Math.cos(age*1.35))*(reduced.matches?3:5))
+    : reduced.matches?0:Math.round(Math.sin(t*3.7)*3);
   let dh=Math.round(dw*sh/sw)+breath;
   if(pose==='ball'){
     ctx.translate(0,-dh/2);ctx.rotate(mode==='roll'?Math.PI*2*age/1.05:Math.sin(t*4)*.09);ctx.translate(0,dh/2);
   }
-  if(mode==='idle'&&!reduced.matches&&age%3.9>3.74){
-    ctx.drawImage(atlas,...frames.pat.slice(0,4),Math.round(-dw/2),-dh,dw,dh);
-    ctx.restore();return;
-  }
-  if(mode==='pat')dh-=Math.round(13*Math.abs(Math.sin(age*7)));
-  if(mode==='eat')dh-=Math.round(11*Math.abs(Math.sin(age*10)));
-  if(mode==='sniff')dh+=Math.round(8*Math.sin(t*8));
   if(walking)stride();
   else ctx.drawImage(atlas,sx,sy,sw,sh,Math.round(-dw/2),-dh,dw,dh);
   ctx.restore();
+}
+// 按下右键就认准这只宠物，避免松开时它已经走到别处。
+// 保留 contextmenu 入口，兼容键盘、触控笔和系统长按。
+function bindKoudeMenu(open){
+  let rightPress = false;
+  function show(e){
+    e.preventDefault();
+    cancelHold();
+    if(drag?.dragging)return;
+    drag=null;
+    open(e);
+  }
+  pet.addEventListener('pointerdown',e=>{
+    if(e.button!==2)return;
+    rightPress=true;
+    show(e);
+  });
+  function reset(){rightPress=false}
+  window.addEventListener('pointerup',()=>{if(rightPress)setTimeout(reset,0)},true);
+  window.addEventListener('pointercancel',reset,true);
+  window.addEventListener('blur',reset);
+  window.addEventListener('contextmenu',e=>{
+    if(rightPress){
+      e.preventDefault();
+      e.stopPropagation();
+      reset();
+    }else if(e.target===pet){
+      e.stopPropagation();
+      show(e);
+    }
+  },true);
 }
 function loop(ms){
   requestAnimationFrame(loop);
   if(!drag&&ms-previous<1000/32)return;
   const dt=Math.min(.06,(ms-previous)/1000);previous=ms;
-  if($('#petMenu').hidden&&!drag)update(dt);
+  if(!drag && !(host ? host.paused() : !$('#petMenu').hidden))update(dt);
   draw(ms/1000);
 }
 pet.addEventListener('pointerdown',e=>{
-  if(e.button!==0||drag)return;
+  if(e.button!==0||drag||host?.blocked())return;
   pet.setPointerCapture(e.pointerId);
-  dropHeight=0;
+  host?.interrupt();
   if(e.pointerType!=='mouse')holdMenu(e,true);
-  drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,y:e.clientY,offset:e.clientX-x,dragging:false};
+  drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,y:e.clientY,offset:e.clientX-x,
+    grip:actor.getBoundingClientRect().bottom-e.clientY,dragging:false};
 });
 pet.addEventListener('pointermove',e=>{
   if(!drag||drag.id!==e.pointerId)return;
@@ -186,26 +390,37 @@ function release(e){
   if(!drag||e.pointerId!==drag.id)return;
   cancelHold();
   const lifted=drag.dragging;
-  if(lifted){dropHeight=base-clamp(drag.y+size*.3,size*.72,base);dropSpeed=0}
+  if(lifted){
+    if(e.type==='pointerup'){x=bound(e.clientX-drag.offset);drag.y=e.clientY}
+    settle();
+  }
   drag=null;
-  if(lifted||e.type!=='pointerup')change('front');
+  if(lifted||e.type!=='pointerup'){
+    change(lifted&&perch?'idle':'front');
+    if(lifted){
+      if(host)host.dropped();
+      else store.write('spot',JSON.stringify({x:x/w,up:perch}));
+    }
+  }
   else act(mode==='sleep'?'front':'pat');
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])pet.addEventListener(type,release);
 buttons.forEach(b=>b.onclick=()=>act(b.dataset.action));
 document.addEventListener('keydown',e=>{
+  if(host && (e.target!==pet||host.paused()||host.blocked()))return;
   if(e.target.closest('textarea, input, [contenteditable]')||e.ctrlKey||e.altKey||e.metaKey||drag)return;
-  if(e.key>='1'&&e.key<='6'&&e.key.length===1)act(buttons[Number(e.key)-1].dataset.action);
+  if(buttons.length>=6&&e.key>='1'&&e.key<='6'&&e.key.length===1)act(buttons[Number(e.key)-1].dataset.action);
   if(e.key==='ArrowLeft'||e.key==='ArrowRight')go(x+(e.key==='ArrowLeft'?-1:1)*size);
   if((e.key===' '&&!e.target.closest('button'))||(e.key==='Enter'&&e.target===pet)){
     e.preventDefault();if(!e.repeat)act('pat');
   }
 });
 window.addEventListener('resize',resize);
-resize();hearts();
+if(host)likes=host.likes();
+resize();hearts();actor.dataset.mode=mode;
 atlas.onload=()=>{
   const avatar=$('#portrait').getContext('2d');
   avatar.drawImage(atlas,...frames.front.slice(0,4),1,6,102,86);
   requestAnimationFrame(loop);
 };
-atlas.src='assets/koude.png';
+atlas.src=document.currentScript.dataset.atlas||'assets/koude.png';

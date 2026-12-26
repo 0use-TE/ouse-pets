@@ -1,6 +1,7 @@
 import {invoke} from '@tauri-apps/api/core';
 import {listen} from '@tauri-apps/api/event';
-import {trayIcon} from './tray-icons.js';
+import './tray-icons.js';
+const trayIcon = window.trayIcon;
 
 const art = window.createPetArt();
 const menu = document.getElementById('context');

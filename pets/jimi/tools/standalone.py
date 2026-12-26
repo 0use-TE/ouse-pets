@@ -27,6 +27,8 @@ def desktop():
         return '<script>' + js + '</script>'
 
     html = read('index.html').decode('utf-8')
+    html = html.replace('<link rel="stylesheet" href="desktop.css">',
+                        '<style>' + read('pet/desktop.css').decode('utf-8') + '</style>')
     html = re.sub(r'^<(?:base |link rel="icon").*\n', '', html, flags=re.MULTILINE)
     return re.sub(r'<script src="([\w-]+\.js)"></script>', inline, html)
 

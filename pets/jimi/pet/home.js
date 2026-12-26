@@ -1,6 +1,6 @@
 // 基米的家当：猫窝、纸箱、毛线球。大小跟着猫走，都放在脚下这条线上，能左右拖；点一下就叫它去用。
-window.createHome = function ({ ground, pet, onMove = () => {}, onUse = () => {} }) {
-  const px = () => pet.state.scale / .3, T = window.JIMI_THINGS, Z = 2147483000;
+window.createHome = function ({ ground, pet, onMove = () => {}, onUse = () => {}, layer = 2147483000 }) {
+  const px = () => pet.state.scale / .3, T = window.JIMI_THINGS, Z = layer;
   const KIND = { bed: { w: 88, h: 36, at: .8, mid: 124 }, box: { w: 88, h: 34, at: .55, mid: 120 }, ball: { w: 18, h: 18, at: .4 } };
   const out = {}; let inside = null, chase = null, last = 0, coolAt = 0;
   const rand = (a, b) => a + Math.random() * (b - a), wide = k => KIND[k].w * px(), clamp = (k, x) => Math.min(innerWidth - wide(k) / 2, Math.max(wide(k) / 2, x));

@@ -55,30 +55,41 @@ window.startJimiDesktop = function (options = {}) {
   }
 
   // ---- 窗口 ----
+  const coins = options.wallet;
+  const currencyIcon = coins ? () => icon('coin') : fishIcon;
+  const unit = coins ? '金币' : '条';
+  const earnLabel = coins ? '赚金币' : '赚鱼';
+  const shopName = options.partner ? '小铺' : '基米小铺';
   let shop;
   const APPS = {
-    shop: { name: '基米小铺', w: 564, h: 358, x: .32, y: .07, body() {
-      shop = createShop({ ...shopArt(hunt.pic()), care, state: shopState, serve: serveFood, act: shopAction });
+    shop: { name: shopName, w: 564, h: 358, x: .32, y: .07, body() {
+      shop = createShop({ ...shopArt(hunt.pic()), currencyIcon, care, state: shopState, serve: serveFood, act: shopAction, partner: options.partner?.(tuckShop) });
       return shop.el;
     } },
     note: { name: '便签', w: 340, h: 300, x: .64, y: .1, body() {
       const t = make('textarea', { value: store.get('jimi-note') || '', placeholder: '随便写点什么，会自动保存', spellcheck: false }); t.setAttribute('aria-label', '便签');
       t.oninput = () => store.set('jimi-note', t.value); return make('div', { className: 'body full' }, t);
     } },
-    album: { name: '基米相册', w: 520, h: 420, x: .13, y: .06, body: () => make('div', { className: 'body album' }, faceGrid()) },
+    album: { name: options.album ? '同桌相册' : '基米相册', w: 520, h: 420, x: .13, y: .06, body() {
+      const grid = faceGrid();
+      return make('div', { className: 'body album' }, options.album?.(grid) || grid);
+    } },
     help: { name: '怎么玩.txt', w: 430, h: 440, x: .4, y: .14, body: () => make('div', { className: 'body', innerHTML: `
+      ${options.help || ''}
       <h3>直接上手</h3><ul><li>点它会跳，连点五下会炸毛。</li><li>拖动拎起基米，每次有不同反应。松手放下，拖到底部就能下来。</li><li>鼠标在它身上来回蹭，就是在摸它。</li>
       <li>右键基米打开菜单，手机上是长按。</li><li>右键桌面空白的地方，可以叫它过来，或者把小鱼干放在那儿。</li></ul>
-      <h3>基米小铺</h3><ul><li>右键基米或点任务栏小店。选中食物预览效果，点“喂食”才扣鱼。</li>
+      ${coins ? options.economyHelp : `
+      <h3>${shopName}</h3><ul><li>右键基米或点任务栏小店。选中食物预览效果，点“喂食”才扣鱼。</li>
       <li>小鱼干、冻干、鸡肉饭、罐头都能填肚子。基米吃饱了也愿意舔猫条、闻猫薄荷。</li></ul>
       <h3>赚鱼</h3><ul><li>金框亮起时点“收网”或池塘。每次 2 条，每天 3 次，捞空不扣次数。</li>
-      <li>每天第一次摸摸头送 1 条。陪它逗蝴蝶满 20 秒送 2 条，每天可领 2 次。</li>
-      <li>每摸 5 次掉 1 团毛，每天最多 6 团。小铺里攒 2 团就能换 1 条鱼。</li>
+      <li>每天第一次摸摸头送 1 条。陪基米逗蝴蝶满 20 秒送 2 条，每天可领 2 次。</li>
+      <li>基米每摸 5 次掉 1 团毛，每天最多 6 团。小铺里攒 2 团就能换 1 条鱼。</li>
       <li>每天来送 5 条，连续来每天多送 1 条，最多多送 5 条。开着陪它每半小时再送 1 条，每天最多 4 条。</li>
-      <li>出门抓老鼠，10 分钟带回 3～6 条，每天能去 3 次。太饿了跑不动。关掉网页也照算。</li><li>鱼干用光后，等 10 分钟会找到 1 条。</li></ul>
+      <li>基米出门抓老鼠，10 分钟带回 3～6 条，每天能去 3 次。太饿了跑不动。关掉网页也照算。</li><li>鱼干用光后，等 10 分钟会找到 1 条。</li></ul>
       <h3>抓老鼠小游戏</h3><ul><li>右键基米，游戏里选“抓老鼠”，一局 10 秒。</li><li>老鼠会从图标、窗口、任务栏后面探头，点中它，基米就扑过去抓。玩完它会回到原来的位置。</li><li>每抓 3 只换 1 条小鱼干。只抓到 1～2 只也有 1 条，一局最多 3 条，一天最多 6 条。</li></ul>
       <h3>东西</h3><ul><li>右键基米，“东西”里能用小鱼干买猫窝、纸箱、毛线球，再点一下可以收起来。</li><li>摆出来的能左右拖，点一下就叫它去用，把它放进去也行。</li><li>它出门偶尔会捡回纪念品，一共 12 样，集齐送 20 条小鱼干。</li></ul>
       <h3>陪你做事</h3><ul><li>“动作”里有“陪我专注”，25 分钟里它安静睡觉，到点叫你，送 2 条小鱼干，一天最多送 3 次。</li><li>声音是真猫的录音，默认关着，“动作”里点“出声”打开。</li></ul>
+      `}
       <h3>怎么养</h3><ul><li>肚子大约 8 小时会空，喂小鱼干能填饱。太饱了它不吃，早中晚饭点会来讨。</li>
       <li>心情靠喂、摸、陪玩变好，惹它炸毛会变差。饿了或不高兴会摆脸色。</li>
       <li>到了“很黏你”，它会自己跑到你鼠标旁边。</li><li>亲密度越高越黏人，刚认识时不一定给摸。离开再久也不会掉。</li></ul>
@@ -159,10 +170,29 @@ window.startJimiDesktop = function (options = {}) {
   }
   const fitY = (y, m) => Math.max(8, Math.min(y, innerHeight - BAR - 8 - m.offsetHeight)), fitX = (x, m) => Math.max(8, Math.min(x, innerWidth - 8 - m.offsetWidth));
   const at = (m, x, y) => { m.style.left = fitX(x, m) + 'px'; m.style.top = fitY(y, m) + 'px'; };
+  // 双宠优先在所选宠物身边弹出。另一只挡在旁边时改用头顶或两只的外侧。
+  function besidePets(m, anchor) {
+    const r = anchor.getBoundingClientRect(), other = (anchor === jimi.el ? options.buddy : jimi.el).getBoundingClientRect();
+    const width = m.offsetWidth, height = m.offsetHeight;
+    const candidates = [r.right, r.left - width];
+    const fits = left => left >= 8 && left+width <= innerWidth-8;
+    const clear = left => !other.width || left >= other.right || left+width <= other.left;
+    let x = candidates.find(left => fits(left) && clear(left));
+    const top = Math.min(r.top, other.width ? other.top : r.top) - height - 4;
+    if (x == null && top < 8) x = [other.right, other.left-width].find(left => fits(left) && clear(left) && (left >= r.right || left+width <= r.left));
+    if (x == null) {
+      root.left = undefined;
+      const below = r.bottom + 4;
+      return at(m, r.left+(r.width-width)/2, top < 8 && below+height <= innerHeight-BAR-8 ? below : top);
+    }
+    root.left = x < r.left;
+    at(m,x,r.top);
+  }
   function closeSub() { if (!sub) return; sub.el.remove(); sub.from.setAttribute('aria-expanded', false); if (root) root.el.hidden = false; sub = null; }
   function closeMenu(back) {
     clearTimeout(timer); closeSub(); if (!root) return;
-    root.el.remove(); root = null; jimi.hold = false; if (back) jimi.el.focus({ preventScroll: true });
+    const target = root.target || jimi.el;
+    root.el.remove(); root = null; jimi.hold = false; if (back) target.focus({ preventScroll: true });
   }
   function openMenu(items, place) { closeMenu(); root = { el: build(items), place }; place(root.el); root.el.focus({ preventScroll: true }); }
   function roomFor(it) { const r = root.el.getBoundingClientRect(), w = it.wide ? 346 : 232, right = innerWidth - 8 - r.right >= w; return right && !root.left ? 1 : r.left - 8 >= w && root.left !== false ? -1 : 0; }
@@ -174,7 +204,7 @@ window.startJimiDesktop = function (options = {}) {
     if (side) at(el, side > 0 ? r.right - 3 : r.left - el.offsetWidth + 3, q.top - 9); else { root.el.hidden = true; root.place(el); }
     if (!hover) el.querySelector('button')?.focus({ preventScroll: true });
   }
-  addEventListener('pointerdown', e => { if (root && !e.target.closest?.('.menu, #tray')) closeMenu(); }, true);
+  addEventListener('pointerdown', e => { if (root && !e.target.closest?.('.menu, #tray, #buddy')) closeMenu(); }, true);
   addEventListener('blur', () => { if (floating || document.activeElement?.tagName === 'IFRAME') closeMenu(); });
   addEventListener('keydown', e => {
     if (!root) return; const m = (sub || root).el, list = [...m.querySelectorAll('button')], i = list.indexOf(document.activeElement);
@@ -190,12 +220,15 @@ window.startJimiDesktop = function (options = {}) {
 
   // ---- 基米 ----
   let now = null, stay = false; const say = (v, a) => a[v < 30 ? 0 : v < 65 ? 1 : 2], stats = make('div', { className: 'stats' });
-  const care = createCare(s => {
-    now = s; const row = (n, v, c, t) => { const u = make('u'), i = make('i'); i.style.cssText = `width:${v}%;background:${c}`; u.append(i); return make('div', {}, n, u, make('span', { textContent: t })); };
-    stats.replaceChildren(make('strong', {}, '基米'), row('肚子', s.full, 'var(--fish)', say(s.full, ['饿了', '还行', '饱饱的'])), row('心情', s.mood, 'var(--nose)', say(s.mood, ['不高兴', '还行', '开心'])), row('亲密', s.levelPart, 'var(--gold)', ''));
+  function renderStats(stats, name, s) {
+    const row = (n, v, c, t) => { const u = make('u'), i = make('i'); i.style.cssText = `width:${v}%;background:${c}`; u.append(i); return make('div', {}, n, u, make('span', { textContent: t })); };
+    stats.replaceChildren(make('strong', {}, name), row('肚子', s.full, 'var(--fish)', say(s.full, ['饿了', '还行', '饱饱的'])), row('心情', s.mood, 'var(--nose)', say(s.mood, ['不高兴', '还行', '开心'])), row('亲密', s.levelPart, 'var(--gold)', ''));
     stats.firstChild.append(make('span', { textContent: s.levelName })); stats.lastChild.lastChild.remove(); stats.lastChild.querySelector('u').style.gridColumn = '2 / 4';
+  }
+  const care = createCare(s => {
+    now = s; renderStats(stats, '基米', s);
     shop?.update();
-  });
+  }, Date.now, 'jimi-care', { wallet:coins });
   // 基米只会喵；要告诉你的数字用小图标飘在它头上：pop([图标, '+3'], [图标, '×5'], 毫秒)
   const CRY = { happy: ['喵！', '喵～', '喵喵！'], ask: ['喵？', '喵呜？', '喵～？'], sad: ['喵呜……', '呜喵……', '喵……'], mad: ['哈！', '喵嗷！'], love: ['咕噜咕噜', '喵～', '咕噜……'], call: ['喵！喵！', '喵喵喵！'], sleepy: ['喵……', '呼……'], no: ['喵。', '喵……'] };
   const cry = (mood, ms = 2600) => { jimi.say(CRY[mood][Math.floor(Math.random() * CRY[mood].length)], ms); if (mood === 'love') sound.purr(); else if (/^(happy|ask|sad|call)$/.test(mood)) sound.meow(); };
@@ -223,7 +256,7 @@ window.startJimiDesktop = function (options = {}) {
     const price = f?.price ?? 1;
     if (now.full > 95 && !f?.treat) { if (jimi.emote('sideeye', 2000)) cry('no'); return false; }
     if (now.fish < price) {
-      if (jimi.emote('pity', 2400)) { cry('sad'); pop([fishIcon(), `${now.fish}/${price}`]); }
+      if (jimi.emote('pity', 2400)) { cry('sad'); pop([currencyIcon(), `${now.fish}/${price}`]); }
       openShop('earn'); return false;
     }
     if (now.order || !jimi.do('feed', x, f)) return false;
@@ -232,20 +265,20 @@ window.startJimiDesktop = function (options = {}) {
   function serveFood(f) {
     if (!feed(undefined, f.key === 'fish' ? undefined : f)) return '稍后再试';
     if (native || innerWidth < 640 || innerHeight < APPS.shop.h + BAR + 140) tuckShop();
-    return `−${f.price} 条`;
+    return `−${f.price} ${unit}`;
   }
   function shopAction(key) {
     if (key === 'fur') {
       if (!care.swap()) return '毛团不足';
-      if (jimi.emote('star', 1600)) { cry('happy'); pop([fishIcon(), '+1']); }
-      return '+1 条';
+      if (jimi.emote('star', 1600)) { cry('happy'); pop([currencyIcon(), '+1']); }
+      return '+1 ' + unit;
     }
     const s = shopState();
     if (s.busy || s.out || s.focus) return '稍后再试';
     if (key === 'pat') {
       jimi.do('pat');
       const n = now.fish - s.fish;
-      if (n) return `+${n} 条`;
+      if (n) return `+${n} ${unit}`;
       if (s.fur < now.fur) return '毛团 +1';
       return s.bond < now.bond ? '' : '歇一歇';
     }
@@ -262,15 +295,15 @@ window.startJimiDesktop = function (options = {}) {
   function placeThing(k, on) { put.on[k] = on; savePut(); on ? home.show(k, put.at[k]) : home.hide(k); }
   function thing([k, , price]) {
     if (now.own[k]) return placeThing(k, !put.on[k]);
-    if (!care.get(k, price)) { if (jimi.emote('pity', 2400)) { cry('sad'); pop([fishIcon(), `${now.fish}/${price}`]); } return; }
+    if (!care.get(k, price)) { if (jimi.emote('pity', 2400)) { cry('sad'); pop([currencyIcon(), `${now.fish}/${price}`]); } return; }
     placeThing(k, true); home.use(k, true); cry('happy');
   }
-  function goodsMenu() {
+  function goodsMenu(owner = now, room = put, use = thing) {
     const pic = k => { const c = make('canvas');
       const a = JIMI_THINGS[k].back(), b = JIMI_THINGS[k].front?.(); c.width = a.width; c.height = a.height; const g = c.getContext('2d'); g.drawImage(a, 0, 0); if (b) g.drawImage(b, 0, 0); c.style.cssText = `zoom:1;image-rendering:auto;width:${k === 'ball' ? 26 : 46}px`; return c; };
-    const grid = make('div', { className: 'keeps' }, ...KEEP.map(t => { const has = now.keep.includes(t.key), c = t.pic(); if (!has) c.className += ' none'; return make('span', { title: has ? t.name : '还没找到' }, c); }));
-    return [...GOODS.map(g => ({ name: g[1], icon: pic(g[0]), ...(now.own[g[0]] ? { check: !!put.on[g[0]] } : { note: `${g[2]} 条鱼`, dim: now.fish < g[2] }), run: () => thing(g) })), '-',
-      make('div', { className: 'stats' }, make('strong', {}, '纪念品', make('span', { textContent: `${now.keep.length}/${KEEP.length}` })), grid)];
+    const grid = make('div', { className: 'keeps' }, ...KEEP.map(t => { const has = owner.keep.includes(t.key), c = t.pic(); if (!has) c.className += ' none'; return make('span', { title: has ? t.name : '还没找到' }, c); }));
+    return [...GOODS.map(g => ({ name: g[1], icon: pic(g[0]), ...(owner.own[g[0]] ? { check: !!room.on[g[0]] } : { note: `${g[2]} ${coins ? '金币' : '条鱼'}`, dim: owner.fish < g[2] }), run: () => use(g) })), '-',
+      make('div', { className: 'stats' }, make('strong', {}, '纪念品', make('span', { textContent: `${owner.keep.length}/${KEEP.length}` })), grid)];
   }
 
   // 陪你专注：它在旁边睡，到点叫你
@@ -286,7 +319,7 @@ window.startJimiDesktop = function (options = {}) {
   }
   function endFocus(done) {
     focus = 0; store.set('jimi-focus', ''); jimi.stay = stay; jimi.wake(); if (!done) return cry('ask');
-    const n = care.focusDone(); setTimeout(() => { jimi.steps([['excited', 1500], ['happy', 1500]]); cry('call', 8000); pop([null, `${FOCUS}:00`], n && [fishIcon(), `+${n}`], 12000); sound.meow(); }, 1700);
+    const n = care.focusDone(); setTimeout(() => { jimi.steps([['excited', 1500], ['happy', 1500]]); cry('call', 8000); pop([null, `${FOCUS}:00`], n && [currencyIcon(), `+${n}`], 12000); sound.meow(); }, 1700);
   }
 
   // 很黏你以后，隔一阵会跑到鼠标旁边
@@ -294,7 +327,7 @@ window.startJimiDesktop = function (options = {}) {
   function clingy() {
     if (now.level < 3 || care.mouse === null || Date.now() < clingAt || Math.random() > .3) return false; clingAt = Date.now() + (now.level > 3 ? 150 : 300) * 1000; home.stop();
     return jimi.visit({ x: care.mouse - S.w / 2 * jimi.state.scale, then() {
-      if (now.level > 3 && care.give()) { cry('love'); pop([fishIcon(), '+1']); return jimi.steps([['fish', 2200], ['happy', 1600], ['heart', 1800]]); }
+      if (now.level > 3 && care.give()) { cry('love'); pop([currencyIcon(), '+1']); return jimi.steps([['fish', 2200], ['happy', 1600], ['heart', 1800]]); }
       cry('ask'); return jimi.steps([['big', 900], ['happy', 1600], ['heart', 1800]]);
     } });
   }
@@ -312,7 +345,7 @@ window.startJimiDesktop = function (options = {}) {
   }
   function comeBack() {
     const n = care.comeHome(), t = care.souvenir(KEEP.map(k => k.key)), item = t && KEEP.find(k => k.key === t.key); trayState();
-    jimi.back([['fish', 1800], ['smug', 1500], ['happy', 1300]]); cry('happy', 4000); pop([fishIcon(), `+${n + (!t ? 0 : t.done ? 20 : t.fresh ? 0 : 1)}`], t && [item.pic(), t.fresh ? '+1' : ''], 8000);
+    jimi.back([['fish', 1800], ['smug', 1500], ['happy', 1300]]); cry('happy', 4000); pop([currencyIcon(), `+${n + (!t ? 0 : t.done ? 20 : t.fresh ? 0 : 1)}`], t && [item.pic(), t.fresh ? '+1' : ''], 8000);
   }
   // 抓老鼠小游戏：老鼠能躲在图标右边、最前面那个窗口的上边
   const hunt = createHunt({ ground: BAR, get cat() { return jimi.hunt; }, places: () => {
@@ -322,7 +355,7 @@ window.startJimiDesktop = function (options = {}) {
     return list;
   }, onEnd(n) {
     const r = care.prize(n);
-    jimi.emote(n ? 'star' : 'speechless', 2600); cry(n ? 'happy' : 'sad'); pop([hunt.pic(), `×${n}`], r.record && [JIMI_THINGS.keep.at(-1).pic(), ''], r.fish && [fishIcon(), `+${r.fish}`], 6000);
+    jimi.emote(n ? 'star' : 'speechless', 2600); cry(n ? 'happy' : 'sad'); pop([hunt.pic(), `×${n}`], r.record && [JIMI_THINGS.keep.at(-1).pic(), ''], r.fish && [currencyIcon(), `+${r.fish}`], 6000);
   } });
   function check() {                          // 每秒看一眼：该回来了吗，该送鱼了吗
     if (wins.shop && !wins.shop.el.hidden) shop.update();
@@ -334,22 +367,23 @@ window.startJimiDesktop = function (options = {}) {
       else if (isIdle()) restForFocus();       // 吃完、玩完后继续睡
       return;
     }
-    const g = care.gift(); if (g) { cry('happy'); pop([fishIcon(), `+${g.n}`], 5000); }
+    const g = care.gift(); if (g) { cry('happy'); pop([currencyIcon(), `+${g.n}`], 5000); }
   }
   const act = (name, k) => ({ name, run: () => jimi.do(k) });
   function startHunt() {
+    if (options.partnerBusy?.()) return false;
     home.stop(); if (!hunt.start()) return false; cry('call'); return true;
   }
   function petMenu() {
-    if (hunt.on) return;
+    if (hunt.on || options.partnerBusy?.()) return;
     closeMenu();
     if (isOut()) return openMenu([make('div', { className: 'stats' }, make('strong', {}, '基米出门抓老鼠了'), `大约 ${minutes()} 分钟后回来`), '-',
-      { name: '基米小铺', icon: icon('shop'), run: () => openShop('earn') },
+      { name: shopName, icon: icon('shop'), run: () => openShop('earn') },
       { name: '叫它回来', note: '没有收获', run: () => { care.recall(); trayState(); jimi.back([['speechless', 1500]]); } }], m => at(m, innerWidth, innerHeight));
     jimi.hold = true;
     openMenu([stats, '-',
-      { name: '喂小鱼干', icon: fishIcon(), note: `剩 ${now.fish} 条`, run: () => feed() },
-      { name: '基米小铺', icon: icon('shop'), note: '赚鱼', run: () => openShop('food') },
+      { name: '喂小鱼干', icon: fishIcon(), note: `剩 ${now.fish} ${unit}`, run: () => feed() },
+      { name: shopName, icon: icon('shop'), note: earnLabel, run: () => openShop('food') },
       { name: '动作', sub: () => [
         { name: '摸摸头', keep: true, run: () => jimi.do('pat') }, '-',
         act('跳一下', 'hop'), act('散步', 'walk'), act('跑一跑', 'run'), act('看蝴蝶', 'butterfly'), { name: '打瞌睡', run: () => { if (!home.use('bed', true)) jimi.do('doze'); } }, act('炸毛', 'arch'), '-',
@@ -358,14 +392,18 @@ window.startJimiDesktop = function (options = {}) {
         { name: '待着别动', check: stay, run: () => { stay = !stay; jimi.stay = stay || focusing(); } }] },
       { name: '表情', wide: true, sub: () => [faceGrid()] },
       { name: '东西', sub: goodsMenu },
-      { name: '游戏', sub: () => [{ name: '抓老鼠', note: '10 秒', run: startHunt }, { name: '逗蝴蝶', note: '20 秒', run: () => jimi.do('tease') }, { name: '池塘捞鱼', note: `剩 ${care.remaining().pond} 次`, run: () => openShop('earn') }, { name: '出门抓老鼠', note: `还能去 ${care.tripsLeft()} 次`, run: goOut }] },
+      { name: '游戏', sub: () => [{ name: '抓老鼠', note: '10 秒', run: startHunt }, { name: '逗蝴蝶', note: '20 秒', run: () => jimi.do('tease') }, { name: '池塘捞鱼', note: `剩 ${care.remaining().pond} 次`, run: () => openShop('earn') }, { name: '出门抓老鼠', note: `还能去 ${care.tripsLeft()} 次`, run: goOut },
+        ...(options.sharedGames ? ['-', ...options.sharedGames()] : [])
+      ] },
       ...(options.extraMenu?.(icon) || []),
     ], m => {                                 // 开在猫旁边，别挡住它；屏幕窄就开在头顶上
+      if (options.buddy) return besidePets(m, jimi.el);
       const r = jimi.el.getBoundingClientRect(), gap = 6;
       if (innerWidth < 640) return at(m, r.left + r.width / 2 - m.offsetWidth / 2, r.top - m.offsetHeight + gap < 8 ? r.bottom : Math.min(r.top, innerHeight - BAR - r.height) - m.offsetHeight + gap);
       const right = r.right - gap + m.offsetWidth <= innerWidth - 8; if (root) root.left = !right; at(m, right ? r.right - gap : r.left + gap - m.offsetWidth, r.top);
     });
-    root.left = innerWidth < 640 ? undefined : root.el.getBoundingClientRect().left < jimi.el.getBoundingClientRect().left;
+    root.el.setAttribute('aria-label', '基米菜单');
+    if (!options.buddy) root.left = innerWidth < 640 ? undefined : root.el.getBoundingClientRect().left < jimi.el.getBoundingClientRect().left;
   }
   let spot; try { spot = JSON.parse(store.get('jimi-spot')) || undefined; } catch {}
   if (!spot && Number.isFinite(position)) spot = {x: position, up: 0};
@@ -378,7 +416,7 @@ window.startJimiDesktop = function (options = {}) {
     if (e === 'angry') cry('mad');
     else if (now.fur > fur || now.fish > fish) {
       cry('love');
-      pop(now.fur > fur && [JIMI_FUR(), '+1'], now.fish > fish && [fishIcon(), `+${now.fish - fish}`]);
+      pop(now.fur > fur && [JIMI_FUR(), '+1'], now.fish > fish && [currencyIcon(), `+${now.fish - fish}`]);
     } else if (e === 'pat' && !r && Math.random() < .25) cry('love');
     return r;
   }, whim: x => focusing() ? undefined : care.whim(x), napAfter: care.napAfter,
@@ -403,9 +441,10 @@ window.startJimiDesktop = function (options = {}) {
 
   if (!floating) addEventListener('contextmenu', e => {
     if (e.defaultPrevented || e.target.closest?.('textarea')) return; e.preventDefault();
-    if (hunt.on || e.target.closest?.('.win, #bar')) return; const x = e.clientX, y = e.clientY;
-    openMenu([...(isOut() ? [] : [{ name: '叫基米过来', run: () => jimi.do('come', x) }, { name: '在这儿放小鱼干', note: `剩 ${now.fish} 条`, run: () => feed(x) }, '-']),
-      { name: '存档', sub: () => [
+    if (hunt.on || options.partnerBusy?.() || e.target.closest?.('.win, #bar, #icons, .menu')) return; const x = e.clientX, y = e.clientY;
+    openMenu([...(isOut() ? [] : [{ name: '叫基米过来', run: () => jimi.do('come', x) }, { name: '在这儿放小鱼干', note: `剩 ${now.fish} ${unit}`, run: () => feed(x) }, '-']),
+      ...(options.deskMenu?.(x) || []),
+      { name: options.partner ? '基米存档' : '存档', sub: () => [
         { name: '导出存档', run: window.JimiSave.download },
         { name: '导入存档', run: window.JimiSave.upload }] },
       { name: '换壁纸', note: WNAME[wall], keep: true, run() { const k = Object.keys(WNAME); wall = k[(k.indexOf(wall) + 1) % k.length]; store.set('jimi-wall', wall); paint(); root.el.lastChild.lastChild.textContent = WNAME[wall]; } },
@@ -434,11 +473,23 @@ window.startJimiDesktop = function (options = {}) {
       if (f) return serveFood(f);
     }
     if (type === 'task' && ['pat','tease','hunt','trip','fur','focus'].includes(key)) return shopAction(key);
-    if (type === 'net') { const n = care.netFish(); return n ? '+' + n + ' 条' : '已捞完'; }
+    if (type === 'net') { const n = care.netFish(); return n ? '+' + n + ' ' + unit : '已捞完'; }
   }
   return {
-    jimi, sound, openShop, petMenu, closeMenu, snapshot, request,
+    jimi, sound, refreshShop: () => shop?.update(), renderStats, goodsMenu, openShop, petMenu, closeMenu, snapshot, request,
     feed: () => feed(),
+    // 让同桌和基米共用菜单的定位、键盘导航和关闭逻辑。
+    menuAt(items, anchor, name, beside = false) {
+      openMenu(items, m => {
+        const r = anchor.getBoundingClientRect();
+        if (beside && options.buddy) return besidePets(m, anchor);
+        const above = !name && anchor.closest('#bar') ? innerHeight - BAR - 116 : r.top;
+        at(m, r.left + (r.width - m.offsetWidth) / 2, above - m.offsetHeight - 6);
+      });
+      root.target = anchor;
+      if (name) root.el.setAttribute('aria-label', name);
+    },
+    get focusing() { return focusing(); },
     get menuOpen() { return !!root; },
     get hunting() { return hunt.on; },
     get away() { return isOut(); },

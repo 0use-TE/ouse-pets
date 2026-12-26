@@ -13,7 +13,7 @@ const mkdir = path => mkdirSync(path, { recursive: true });
 const html = read('index.html');
 const version = JSON.parse(read('package.json')).version;
 const scripts = [...html.matchAll(/<script src="([\w-]+\.js)"><\/script>/g)].map(m => m[1]);
-const styles = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+const styles = read('pet/desktop.css');
 const banner = '/*! 基米桌宠 v' + version + ' | https://github.com/0use-TE/jimi-pet | 猫叫 Dcrosby / Tobias Puderer (CC BY-SA 3.0，已剪辑) · 呼噜 Mysid (PD) | https://0use.net/jimi-pet/embed/CREDITS.txt */';
 const es = { bundle: true, minify: true, charset: 'utf8', target: ['es2020'], legalComments: 'none' };
 const credits = read('README.md').split('## 素材说明')[1].trim() + '\n';

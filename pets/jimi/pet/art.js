@@ -5,6 +5,7 @@ window.createPetArt = function () {
   // ---- 像素图标 ----
   const INK = { R: '#d76651', K: '#17121a', W: '#fdf4e6', G: '#b79f8b', Y: '#f2c14e', D: '#b9812a', L: '#fbe3a0', S: '#8dc0d8', H: '#6d9b72', P: '#eaa79b', B: '#c7a98f', E: '#7a6254', C: '#fdf4e6', N: '#a8453f' };
   const ICON = {
+    coin: '.....KKKKKK.....|...KKLLLLLLKK...|..KLLYYYYYYDDK..|.KLLYDDDDDDYDDK.|.KLYDYYYYYYDYDK.|KLYDYYYLLYYYDYDK|KLYDYYYLLYYYDYDK|KLYDYYYLLYYYDYDK|KLYDYYYLLYYYDYDK|KLYDYYYLLYYYDYDK|KYYDYYYYYYYYDYDK|.KYDYDDDDDDDYDK.|.KDYYYYYYYYYDDK.|..KDDYYYYDDDDK..|...KKDDDDDDKK...|.....KKKKKK.....',
     bag: '................|......KKKK......|.....KBBBBK.....|...KKKKKKKKKK...|..KYYYYYYYYYYK..|..KYLLYYYYYYDK..|..KKKKKKKKKKKK..|.KKYDDDDDDDDKKK.|.KBKYYKKKKYYKBK.|.KBKRRRRRRNRKBK.|.KBKRKWWKRNKKBK.|.KBKRRRRRRNNKBK.|.KKKNNNNNNNNKKK.|..KDDDDDDDDDDK..|...KKKKKKKKKK...|................',
     clock: '................|..KKK......KKK..|.KRRRK.KK.KRRRK.|KRRKKKKKKKKKKRRK|.KKKRWWWWWWRKKK.|..KRWWWWKWWWRK..|.KRWWWWKWWWWWRK.|.KRWSWWKWWWKWRK.|.KRWWWWKKKKWWRK.|.KRWWWWWWWWWWRK.|..KRWWSWWWSSRK..|..KNRSSSSSSRNK..|...KNNRRRRNNK...|...KDKKKKKKDK...|..KKK......KKK..|................',
     shop: '................|...KKKKKKKKKK...|..KRRWWRRWWRRK..|..KRRWWRRWWRRK..|.KRRRWWRRWWRRRK.|KRRRWWWRRWWWRRRK|KNNNCCCNNCCCNNNK|.KKKKKKKKKKKKKK.|..KWWWWWWWWWWK..|..KKKKKKWKKKWK..|..KSSWSKWKTSKK..|..KSWSSKWKTTKK..|..KKKKKKWKKYKK..|..KCCCCCWKTTKK..|.KKKKKKKKKKKKKK.|................',
@@ -16,6 +17,7 @@ window.createPetArt = function () {
   function icon(k) {
     const c = make('canvas', { width: 16, height: 16, className: 'px' }), g = c.getContext('2d');
     ICON[k].split('|').forEach((r, y) => [...r].forEach((p, x) => { if (INK[p]) { g.fillStyle = INK[p]; g.fillRect(x, y, 1, 1); } }));
+    if (k === 'coin') { c.classList.add('coin'); c.setAttribute('aria-label','金币'); }
     return c;
   }
 

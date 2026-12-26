@@ -8,6 +8,11 @@ window.createHunt = function (opt) {
   };
   const make = (cls, css = '') => { const e = document.createElement('div'); e.className = cls; e.style.cssText = css; return e; };
   function draw(k) {
+    if (opt.draw) {
+      const pic = opt.draw(k);
+      pic.style.cssText = 'display:grid;place-items:center;font-size:28px;width:100%;height:100%';
+      return pic;
+    }
     const rows = ART[k].split('|'), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = rows[0].length; c.height = rows.length; c.className = 'px'; c.style.width = c.width * PX + 'px'; c.style.height = c.height * PX + 'px';
     rows.forEach((r, y) => [...r].forEach((p, x) => { if (INK[p]) { g.fillStyle = INK[p]; g.fillRect(x, y, 1, 1); } })); return c;
   }
@@ -46,7 +51,7 @@ window.createHunt = function (opt) {
     m.el.remove(); if (!game) return; game.n++; head();
     const t = make('plus', `left:${m.x}px;top:${innerHeight - ground - 60}px`); t.textContent = '+1'; game.layer.append(t); game.pluses.push({ t, age: 0 });
   }
-  function head() { game.text.textContent = `${game.left > time - 3000 && !game.n ? '点老鼠！' : ''}${game.left > 0 ? `剩 ${Math.ceil(game.left / 1000)} 秒` : '时间到'}　抓到 ${game.n} 只`; }
+  function head() { game.text.textContent = `${game.left > time - 3000 && !game.n ? (opt.hint || '点老鼠！') : ''}${game.left > 0 ? `剩 ${Math.ceil(game.left / 1000)} 秒` : '时间到'}　${opt.verb || '抓到'} ${game.n} ${opt.unit || '只'}`; }
   function tick(t) {
     if (!game) return; const dt = Math.min(100, t - (game.last ?? t)), g = game; g.last = t; // 切到别的标签页时会停住
     g.left = Math.max(0, g.left - dt); g.next -= dt;

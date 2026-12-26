@@ -1,5 +1,5 @@
 // 小铺里的鱼塘。鱼和金框都按画面里的像素判断，按下时用上一帧实际画出的鱼心。
-window.createPond = function (canvas, catchFish, report) {
+window.createPond = function (canvas, catchFish, report, unit = '条') {
   const w = canvas.width = 128, h = canvas.height = 70, cx = canvas.getContext('2d');
   const pool = document.createElement('canvas'); pool.width = w; pool.height = h;
   const bg = pool.getContext('2d');
@@ -122,7 +122,7 @@ window.createPond = function (canvas, catchFish, report) {
     const n = hit ? catchFish() : 0;
     next = t + (hit ? 950 : 460);
     if (n === undefined) return; // 独立小铺等主窗口结算，再显示实际到账数。
-    report(n ? '+' + n + ' 条' : hit ? '已完成' : '等鱼进框');
+    report(n ? '+' + n + ' ' + unit : hit ? '已完成' : '等鱼进框');
   }
   return { enable, net };
 };

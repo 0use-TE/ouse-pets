@@ -467,6 +467,12 @@
         if (hunt || gone || drag || food || play || act === 'held' || act === 'fall') return false;
         laps = 0; called = false; landed = null; home = v; touched = now; if (!hold) goHome(); return true;
       },
+      cancelVisit(v) {
+        if (landed === v.then) landed = null;
+        if (home !== v) return;
+        home = null;
+        if (/^(walk|run|pounce)$/.test(act)) idle();
+      },
       retarget(to) { if (!home) return; home.x = to; target = clampX(to); if (/^(walk|run|pounce)$/.test(act) && Math.abs(target - x) > 2) face(target > x ? 1 : -1); },
       set cushion(v) { if (v !== cushion) { cushion = v; drawn = ''; layout(); } },
       after(f) { landed = f; }, nap() { nap(); return true; },

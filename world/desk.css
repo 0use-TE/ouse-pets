@@ -1,0 +1,72 @@
+/* 两只桌宠踩同一条任务栏，只有扣嘚的画布接收指针。 */
+#game { position:fixed; inset:0; pointer-events:none; z-index:2147483001; --zoom:1; }
+#game svg, .buddy-icon svg, .hearts svg { width:1em; height:1em; display:block; }
+#game #pet { -webkit-touch-callout:none; }
+#bar #tray canvas, #bar #portrait { width:24px; height:24px; object-fit:contain; }
+#notice { position:fixed; z-index:2147483501; bottom:calc(var(--bar) + 158px); left:50%; transform:translateX(-50%);
+  max-width:90vw; width:max-content; background:var(--paper); border:3px solid var(--ink); padding:4px 12px; pointer-events:none; }
+.buddy-icon { display:block; font-size:24px; }
+.stats .hearts { display:flex; gap:1px; font-size:14px; margin-right:auto; margin-left:6px; align-items:center; }
+#yarn, #spark { position:fixed; z-index:2147483002; pointer-events:none; left:0; top:0; }
+#spark { font-size:25px; filter:drop-shadow(0 2px 0 #ffe5b5); }
+#spark svg { width:1em; height:1em; }
+@media(max-width:480px) {
+  #clock { font-size:0; padding:0; }
+  #clock b { font-size:13px; }
+}
+@media(max-width:360px) {
+  #bar { gap:2px; }
+  #bar button { min-width:32px; }
+}
+@media(max-width:305px) { #clock { display:none; } }
+@media(prefers-reduced-motion:reduce) {
+  #reaction i, #target { animation:none; }
+}
+.menu .ico .pass-icon { max-width:13px; max-height:13px; }
+.menu > button:has(.ico) { gap:6px; padding-inline:8px; }
+.menu > button .ico { width:36px; }
+.menu > button em { font-size:13px; white-space:nowrap; }
+.album .faces[hidden] { display:none; }
+.album-tabs { --wood:#835338; position:sticky; top:-14px; background:var(--paper); padding:6px 0; margin-bottom:8px; }
+@media(max-width:639px) {
+  .shop-top { gap:4px; padding-inline:6px; }
+  .shop-nav button { padding-inline:6px; }
+  .shop-status { font-size:11px; }
+}
+/* 矮屏给任务栏上的宠物留出空间，滚动时仍能点击相册里的每个动作。 */
+.win[data-app=album] { max-height:max(160px, calc(100vh - var(--bar) - 162px)); }
+.win[data-app=album].front { z-index:2147483100 !important; }
+/* 收起或外出时保留布局，旋转屏幕后仍能按正确的画布尺寸回来。 */
+#game[hidden] { display:block !important; visibility:hidden; }
+.tucked { visibility:hidden !important; }
+.pass, .pass * { pointer-events:none !important; }
+#bar .tucked-icon, #bar .away { opacity:.45; }
+#tray, #buddy { touch-action:none; -webkit-touch-callout:none; }
+.menu > button.tray-banner { background:linear-gradient(#97c9de,#cde6e6 76%,#a6cba4 76%,#a6cba4 90%,#689778 90%);
+  color:#183249; height:56px; gap:6px; margin-bottom:6px; }
+.tray-banner > canvas { width:42px; height:auto; align-self:end; }
+.tray-banner span { margin-left:auto; background:#fff5dc; display:flex; align-items:center; gap:4px; padding:2px 6px; font-weight:700; }
+.wallet { gap:4px; color:#673e1a; }
+.wallet small { font-size:12px; font-weight:600; }
+.wallet .coin, .tray-banner .coin, .pop .coin { width:22px; height:22px; }
+.shop .price { color:#754419; }
+.shop .price .coin { width:16px; height:16px; }
+@media(max-width:520px) {
+  .wallet small { display:none; }
+  .shop-status { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .wallet .coin { width:18px; height:18px; }
+}
+.shop[data-owner=koude] .shelf { grid-template-rows:1fr; }
+.shop[data-owner=koude] .buddy-icon { font-size:38px; }
+.menu[aria-label$="托盘菜单"] .ico { width:26px; }
+.menu[aria-label$="托盘菜单"] .ico canvas { zoom:1.25; }
+.menu[aria-label$="托盘菜单"] button[aria-checked]::after {
+  content:''; width:26px; height:12px; border:2px solid #94765c; margin-left:auto;
+  background:linear-gradient(#fffbee,#fffbee) 1px 1px/10px 10px no-repeat #d6c3a8;
+}
+.menu[aria-label$="托盘菜单"] button[aria-checked=true]::after {
+  background-color:#67ad82; background-position:15px 1px; border-color:#315f50;
+}
+.menu[aria-label$="托盘菜单"] em { display:none; }
+.shop[data-owner=koude] .jobs { grid-template-rows:repeat(4,minmax(40px,1fr)); }
+.shop[data-owner=koude] .job-icon .buddy-icon { font-size:21px; }

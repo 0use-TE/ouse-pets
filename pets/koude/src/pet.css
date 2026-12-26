@@ -7,6 +7,8 @@
 #food{font-size:clamp(16px,calc(var(--size)*var(--zoom)*.28),32px);z-index:300}
 #reaction{position:absolute;left:50%;bottom:82%;font-size:clamp(17px,calc(var(--size)*var(--zoom)*.32),28px);transform:translateX(-50%);pointer-events:none;white-space:nowrap}
 #reaction i{display:block;font-style:normal;animation:rise 1.5s ease-out forwards}
-#reaction .zzz{font-family:monospace;font-weight:900;color:#fff9d9;text-shadow:2px 2px #372c46,-2px -2px #372c46,-2px 2px #372c46,2px -2px #372c46;animation:rise 2.3s infinite}
+#reaction .zzz{font-family:monospace;font-weight:900;color:#fff9d9;text-shadow:2px 2px #372c46,-2px -2px #372c46,-2px 2px #372c46,2px -2px #372c46;animation:dream 6s ease-in-out infinite}
+@keyframes dream{0%,100%{opacity:0;transform:translateY(3px)}30%,65%{opacity:.85}90%,100%{opacity:0;transform:translateY(-20px)}}
+@media(prefers-reduced-motion:reduce){#reaction .zzz{animation:none;opacity:.75}}
 @keyframes rise{0%{opacity:0;transform:translateY(8px) scale(.5)}20%,70%{opacity:1;transform:translateY(-15px)}100%{opacity:0;transform:translateY(-47px) scale(1.15)}}
 @keyframes pulse{to{opacity:.4;width:32px;height:11px}}

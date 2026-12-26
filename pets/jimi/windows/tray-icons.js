@@ -1,4 +1,5 @@
 // 在 16×16 的网格画托盘图标，沿用小铺的调色板。
+window.trayIcon = (() => {
 const palette = {
   K:'#2b2025', B:'#835338', W:'#fffcf2', C:'#f0cc99', Y:'#ffce59', O:'#dc853d',
   R:'#d85546', D:'#9e3e34', P:'#f1968b', S:'#87c6db', A:'#4a7797', G:'#72aa78', L:'#396751',
@@ -65,7 +66,7 @@ const art = {
   ],
 };
 
-export function trayIcon(key) {
+return function trayIcon(key) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 16;
   canvas.setAttribute('aria-hidden', 'true');
@@ -76,4 +77,5 @@ export function trayIcon(key) {
     g.fillRect(x,y,1,1);
   }));
   return canvas;
-}
+};
+})();

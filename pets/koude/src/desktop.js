@@ -8,6 +8,7 @@ const apps={
 };
 const tasks=$('#tasks'),shortcuts=$('#shortcuts'),windows=new Map();
 const stack=[];
+try { restoreSpot(JSON.parse(store.read('spot','null'))); } catch {}
 function button(label,picture){
   const b=document.createElement('button');
   b.title=label;b.setAttribute('aria-label',label);
@@ -104,18 +105,10 @@ function populate(id,win){
     memo.oninput=()=>{if(!store.write('memo',memo.value))win.querySelector('header span').textContent='便签（未保存）'};
   }
   if(id==='album'){
-    for(const [key,caption,action] of [
-      ['idle','发呆','idle'],['pat','眯眼','pat'],['eat','舔鼻子','eat'],
-      ['sniff','探头','sniff'],['flat','趴平','flat'],['sleep','蜷睡','sleep'],
-      ['walk','散步','walk'],['ball','打滚','roll'],['front','望着你','front']]){
-      const b=button(caption),pic=document.createElement('canvas');
-      pic.width=220;pic.height=176;
-      const [sx,sy,sw,sh]=frames[key],scale=Math.min(208/sw,166/sh);
-      const paint=()=>pic.getContext('2d').drawImage(atlas,sx,sy,sw,sh,(220-sw*scale)/2,170-sh*scale,sw*scale,sh*scale);
-      if(atlas.naturalWidth)paint();else atlas.addEventListener('load',paint,{once:true});
-      b.append(pic,caption);b.onclick=()=>{if(w<540)hideWindow(win);act(action)};
-      win.querySelector('.gallery').append(b);
-    }
+    koudeFaces.fill(win.querySelector('.gallery'),key=>{
+      if(w<540)hideWindow(win);
+      showKoudeFace(key);
+    });
   }
   if(id==='shop'){
     let chosen;
@@ -158,7 +151,7 @@ function popup(el,px,py){
     const right=x+size*.57, left=x-size*.57-el.offsetWidth;
     if(right+el.offsetWidth<w-6)px=right;
     else if(left>=6)px=left;
-    else py=Math.min(py,base-size*.88-el.offsetHeight);
+    else py=feetY()-size*.88-el.offsetHeight>=6 ? feetY()-size*.88-el.offsetHeight : feetY()+4;
   }
   keep(el,px,py);
   el.scrollTop=0;
@@ -179,11 +172,12 @@ document.addEventListener('pointerdown',e=>{
 },true);
 document.addEventListener('pointerup',cancelHold);
 document.addEventListener('pointercancel',cancelHold);
+bindKoudeMenu(e=>popup(petMenu,e.clientX,e.clientY));
 game.oncontextmenu=e=>{
   if(e.target.closest('textarea'))return;
   e.preventDefault();cancelHold();
   if(drag?.dragging)return;
-  if(e.target===pet||e.target.closest('#tray')){
+  if(e.target.closest('#tray')){
     drag=null;popup(petMenu,e.clientX,e.clientY);
   }else if(e.target===game)popup(deskMenu,e.clientX,e.clientY);
 };
@@ -221,7 +215,7 @@ document.onfullscreenchange=()=>$('#fullscreen').innerHTML=document.fullscreenEl
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape')closeMenus();
   if(e.target===pet&&(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))){
-    e.preventDefault();popup(petMenu,x,base);
+    e.preventDefault();popup(petMenu,x,feetY());
   }
 });
 window.addEventListener('resize',()=>{
