@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#263a58">
+  <title>扣嘚桌宠 · Code Pet</title>
+  <link rel="stylesheet" href="src/pet.css">
+  <link rel="stylesheet" href="src/desktop.css">
+  <script src="src/icons.js" defer></script>
+  <script src="src/pet.js" defer></script>
+  <script src="src/wall.js" defer></script>
+  <script src="src/desktop.js" defer></script>
+</head>
+<body>
+  <main id="game" aria-label="扣嘚的电脑桌面">
+    <canvas id="wall" aria-hidden="true"></canvas>
+    <nav id="shortcuts" aria-label="桌面图标"></nav>
+    <div id="shadow"></div>
+    <div id="target" hidden></div>
+    <div id="food" hidden data-icon="apple"></div>
+    <div id="animal">
+      <canvas id="pet" width="520" height="420" role="button" tabindex="0" title="点一下摸摸，右键打开菜单" aria-label="扣嘚，右键或长按打开菜单"></canvas>
+      <div id="reaction" aria-hidden="true"></div>
+    </div>
+    <section id="petMenu" class="menu" hidden aria-label="扣嘚菜单">
+      <div class="identity"><strong>扣嘚</strong><span id="status" aria-live="polite">发呆中</span></div>
+      <div id="hearts" role="img"></div>
+      <hr>
+      <button data-action="pat" data-icon="hand">摸摸头</button>
+      <button data-action="feed" data-icon="apple">喂苹果</button>
+      <button data-action="walk" data-icon="steps">散步</button>
+      <button data-action="sniff" data-icon="leaf">探头</button>
+      <button data-action="flat" data-icon="flat">趴平</button>
+      <button data-action="sleep" data-icon="sleep"><span>睡觉</span></button>
+      <hr>
+      <button id="scale" data-icon="expand">调整大小</button>
+      <button id="sound"></button>
+    </section>
+    <section id="deskMenu" class="menu" hidden aria-label="桌面菜单">
+      <button id="come" data-icon="steps">叫扣嘚过来</button>
+      <button id="drop" data-icon="apple">在这里放苹果</button>
+      <hr>
+      <button id="wallpaper" data-icon="album">换壁纸</button>
+      <button id="showDesktop" data-icon="note">显示桌面</button>
+      <button id="fullscreen" data-icon="expand">全屏</button>
+    </section>
+    <footer id="bar">
+      <nav id="tasks" aria-label="任务栏"></nav>
+      <button id="tray" aria-label="扣嘚菜单" title="扣嘚菜单"><canvas id="portrait" width="104" height="94"></canvas></button>
+      <time id="clock"></time>
+    </footer>
+  </main>
+  <template id="note"><textarea placeholder="随手写点什么，会自动保存…" aria-label="便签" spellcheck="false"></textarea></template>
+  <template id="album"><div class="gallery"></div></template>
+  <template id="shop">
+    <div class="awning"></div>
+    <div class="shopbody">
+      <strong>今天吃点什么？</strong>
+      <div class="choices"></div>
+      <p id="flavor"></p>
+      <button class="primary" id="serve">喂食</button>
+    </div>
+  </template>
+  <template id="help">
+    <article>
+      <h3>和扣嘚打个招呼</h3>
+      <p>点一下摸摸头，按住拖动，扣嘚会缩成一颗球。松开后它会落回任务栏。</p>
+      <p>右键扣嘚或点右下角的头像，可以喂食、散步、趴平、睡觉。攒满五颗心，它会打个滚。点一下睡着的扣嘚就能叫醒它。</p>
+      <h3>用这个小桌面</h3>
+      <p>双击桌面图标或点任务栏图标打开窗口。拖动标题栏移动窗口，便签自动保存在这个浏览器里。</p>
+      <p>右键桌面可叫它过来、放苹果或换壁纸。手机上长按代替右键，轻点图标即可打开。</p>
+      <p>数字键 1 至 6 对应六个动作，左右方向键散步，空格键摸摸，Esc 关闭菜单。</p>
+    </article>
+  </template>
+  <template id="walls"><div class="walls"></div></template>
+  <noscript>请开启 JavaScript 和扣嘚一起玩。</noscript>
+</body>
+</html>
