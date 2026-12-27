@@ -23,9 +23,11 @@ def build(site: Path):
 
     page = desktop(publish)
     boot = (ROOT / 'world/pages-storage.js').read_text(encoding='utf8')
-    early = (f'<link rel="preload" href="{urls["koude.png"]}" as="image" fetchpriority="high">\n'
-             f'<script>\n{boot}</script>')
-    page = page.replace('</head>', early + '\n</head>', 1)
+    early = (f'<script>\n{boot}</script>\n'
+             f'<link rel="preload" href="{urls["koude.png"]}" as="image" fetchpriority="high">')
+    page = page.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + early, 1)
+    if not boot.strip() or boot not in page:
+        raise ValueError('未加载在线版存档隔离脚本')
     if '<base ' in page or '<script src=' in page or '<link rel="stylesheet"' in page:
         raise ValueError('网页仍依赖源码路径')
     (site / 'index.html').write_text(page, encoding='utf8', newline='\n')
