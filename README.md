@@ -1,5 +1,7 @@
 # 小小同桌 · Ouse Pets
 
+**[在线试玩](https://0use.net/ouse-pets/)** · [下载正式版](https://github.com/0use-TE/ouse-pets/releases/latest) · [Windows 使用说明](pets/jimi/windows/README.md)
+
 基米和扣嘚是住在同一张桌面上的像素宠物。它们会散步、打盹、玩玩具，还能一起去宠物店打工。你可以把它们放在 Windows 桌面上，也可以在浏览器里离线玩。
 
 ## 下载 [V1.0.0](https://github.com/0use-TE/ouse-pets/releases/tag/v1.0.0)
@@ -11,6 +13,8 @@
 | [浏览器离线版](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.0/Ouse-Pets-1.0.0-offline.zip) | 解压后用浏览器打开 `小小同桌.html` |
 
 Windows 版需要 Microsoft Edge WebView2。首次切换到双宠版前，建议先从托盘导出存档并退出旧版。详见 [Windows 使用说明](pets/jimi/windows/README.md) 和 [SHA-256 校验清单](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.0/SHA256SUMS.txt)。
+
+[网页版](https://0use.net/ouse-pets/) 支持电脑和触屏。进度保存在当前浏览器，与基米单宠网站、离线文件和 Windows 版分别保存。需要换设备时，可以通过「双宠存档」导出和导入。
 
 使用源码时，直接在浏览器里打开根目录的 [index.html](index.html) 即可，无需安装依赖。
 
@@ -94,6 +98,18 @@ python -X utf8 world/test_furniture.py
 导出后可单独复制 `dist/小小同桌.html` 试玩。双宠交互代码在 `world/`，共用的桌面、精灵图和动画代码在 `pets/`。
 
 也可运行 `python world/preview.py`，打开 [本机预览](http://127.0.0.1:48761/)。重新导出后刷新即可。预览与直接打开离线文件的存档各自独立。
+
+### GitHub Pages
+
+推送到 `main` 后，[Pages 工作流](https://github.com/0use-TE/ouse-pets/actions/workflows/pages.yml) 会运行测试，生成 `_site/` 并部署到 [在线体验页](https://0use.net/ouse-pets/)。在 GitHub Actions 中也可以选择 `main` 手动部署。发布网页不会改动 GitHub Release。
+
+```powershell
+python -X utf8 world/pages.py
+python -X utf8 world/test_pages.py
+python -X utf8 world/test_pages.py https://0use.net/ouse-pets/
+```
+
+第一条命令仅需 Python。后两条命令用 Playwright 分别验证本地项目子路径和线上站点，覆盖桌面、触屏、新手引导、喂食、刷新与存档隔离。
 
 ### Windows 桌面构建与测试
 

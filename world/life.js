@@ -90,7 +90,7 @@ window.createDeskLife = function (wallet, clock = Date.now, storage) {
   }
   let state = fresh();
   try {
-    storage ??= window.localStorage;
+    storage ??= localStorage;
     const old = JSON.parse(storage.getItem(name));
     if (old) state = validate(old);
   } catch {}

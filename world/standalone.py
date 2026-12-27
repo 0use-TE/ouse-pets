@@ -12,18 +12,19 @@ def data(path):
     return 'data:' + mime + ';base64,' + base64.b64encode(path.read_bytes()).decode('ascii')
 
 
-def desktop():
+def desktop(asset=data):
+    """离线版内嵌素材，Pages 版通过同一入口生成相对资源地址。"""
     def inline(match):
         source = (BASE / match[1]).read_text(encoding='utf8')
-        source = re.sub(r'(sprites/[\w-]+\.png|sounds/[\w-]+\.mp3)', lambda m: data(BASE / m[1]), source)
+        source = re.sub(r'(sprites/[\w-]+\.png|sounds/[\w-]+\.mp3)', lambda m: asset(BASE / m[1]), source)
         return '<script' + match[2] + '>' + source + '</script>'
 
     page = (ROOT / 'index.html').read_text(encoding='utf8')
     page = re.sub(r'<base [^>]+>\n', '', page)
     page = re.sub(r'<link rel="stylesheet" href="([^"]+)">', lambda m: '<style>' +
                   (BASE / m[1]).read_text(encoding='utf8') + '</style>', page)
-    page = page.replace('../faces/happy.png', data(BASE / '../faces/happy.png'))
-    page = page.replace('../../koude/assets/koude.png', data(ROOT / 'pets/koude/assets/koude.png'))
+    page = page.replace('../faces/happy.png', asset(BASE / '../faces/happy.png'))
+    page = page.replace('../../koude/assets/koude.png', asset(ROOT / 'pets/koude/assets/koude.png'))
     return re.sub(r'<script src="([^"]+)"([^>]*)></script>', inline, page)
 
 
