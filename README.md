@@ -4,15 +4,17 @@
 
 基米和扣嘚是住在同一张桌面上的像素宠物。它们会散步、打盹、玩玩具，还能一起去宠物店打工。你可以把它们放在 Windows 桌面上，也可以在浏览器里离线玩。
 
-## 下载 [V1.0.0](https://github.com/0use-TE/ouse-pets/releases/tag/v1.0.0)
+## 下载 [V1.0.1](https://github.com/0use-TE/ouse-pets/releases/tag/v1.0.1)
 
 | 版本 | 打开方式 |
 | --- | --- |
-| [Windows x64 安装版](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.0/Ouse-Pets-1.0.0-windows-x64-setup.exe) | 运行安装程序，从开始菜单打开「小小同桌」 |
-| [Windows x64 便携版](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.0/Ouse-Pets-1.0.0-windows-x64-portable.zip) | 解压后双击 `小小同桌.exe` |
-| [浏览器离线版](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.0/Ouse-Pets-1.0.0-offline.zip) | 解压后用浏览器打开 `小小同桌.html` |
+| [Windows x64 安装版](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.1/Ouse-Pets-1.0.1-windows-x64-setup.exe) | 运行安装程序，从开始菜单打开「小小同桌」 |
+| [Windows x64 便携版](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.1/Ouse-Pets-1.0.1-windows-x64-portable.zip) | 解压后双击 `小小同桌.exe` |
+| [浏览器离线版](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.1/Ouse-Pets-1.0.1-offline.zip) | 解压后用浏览器打开 `小小同桌.html` |
 
-Windows 版需要 Microsoft Edge WebView2。首次切换到双宠版前，建议先从托盘导出存档并退出旧版。详见 [Windows 使用说明](pets/jimi/windows/README.md) 和 [SHA-256 校验清单](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.0/SHA256SUMS.txt)。
+**从 V1.0.0 升级** 请先退出旧版，手动安装一次 V1.0.1。便携版请解压新版后运行。此后可在「同桌小屋 → 设置」管理自动更新，或手动检查 GitHub 上的新版本。
+
+Windows 版需要 Microsoft Edge WebView2。首次切换到双宠版前，建议先从托盘导出存档并退出旧版。详见 [Windows 使用说明](pets/jimi/windows/README.md) 和 [SHA-256 校验清单](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.1/SHA256SUMS.txt)。
 
 [网页版](https://0use.net/ouse-pets/) 支持电脑和触屏。进度保存在当前浏览器，与基米单宠网站、离线文件和 Windows 版分别保存。需要换设备时，可以通过「双宠存档」导出和导入。
 
@@ -129,7 +131,7 @@ npm run test:win
 npm run build:desktop
 ```
 
-在同一目录运行 `npm run build:release` 会重新构建 Windows x64 安装包、便携 ZIP 和双宠浏览器离线 ZIP，并在 `release/v<版本号>/` 生成这三个文件和 `SHA256SUMS.txt`。该命令只在本机打包。
+普通本地构建可用 `npm run build:win`。维护者运行 `npm run build:release` 时还需要更新签名密钥。该命令会在 `release/v<版本号>/` 生成安装包、便携 ZIP、浏览器离线 ZIP、签名更新清单 `latest.json` 和 `SHA256SUMS.txt`，并验证签名。详见 [发布流程](pets/jimi/docs/开发指南.md#打包-github-release)。
 
 ## 单宠入口
 

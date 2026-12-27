@@ -23,6 +23,7 @@ pub fn settings(app: &AppHandle) -> View {
         visible,
         pass,
         top,
+        updating: crate::updates::ready_on_quit(app),
         auto: app.autolaunch().is_enabled().unwrap_or(false),
         multi: app.available_monitors().is_ok_and(|list| list.len() > 1),
     }
@@ -118,7 +119,7 @@ pub fn popup_action(
         cmd => {
             popup::dismiss(&app, false);
             match cmd {
-                Action::Quit => app.exit(0),
+                Action::Quit => crate::updates::on_quit(&app),
                 Action::Toggle => {
                     let visible = app.state::<Surface>().lock().unwrap().visible;
                     if visible {

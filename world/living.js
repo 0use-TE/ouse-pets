@@ -269,10 +269,8 @@ window.createDeskLiving = function(life, nest, native) {
     const r=(useBuddy?pet:jimi.el).getBoundingClientRect();
     const mid=r.left+r.width/2, left=clamp(mid-el.offsetWidth/2,6,w-el.offsetWidth-6);
     const below=r.top<el.offsetHeight+14;
-    el.classList.toggle('below',below);
     el.style.left=Math.round(left)+'px';
     el.style.top=Math.round(clamp(below?r.bottom+8:r.top-el.offsetHeight-8,4,base-el.offsetHeight-4))+'px';
-    el.style.setProperty('--tip',Math.round(clamp(mid-left,15,el.offsetWidth-15))+'px');
     quiet=time()+5;
     setTimeout(dismiss,4200);
     return true;

@@ -38,6 +38,7 @@ function updateMenu(view) {
   toggle.querySelector('canvas')?.remove();
   toggle.prepend(trayIcon(view.visible ? 'hide' : 'toggle'));
   item('screen').hidden = !view.multi;
+  item('quit').querySelector('span').textContent = view.updating ? '退出并更新' : '退出小小同桌';
   for (const name of ['pass','auto','top']) {
     item(name).setAttribute('aria-checked', String(view[name]));
   }

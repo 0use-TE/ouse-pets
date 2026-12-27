@@ -1,6 +1,8 @@
 """在 release/v<版本>/ 中准备 GitHub 附件，不覆盖正在运行的便携版。"""
 from hashlib import sha256
 import json
+import os
+import subprocess
 from pathlib import Path
 from shutil import copyfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -16,6 +18,22 @@ def archive(path, files):
             info.create_system = 3
             info.external_attr = (0o100755 if name.endswith('.exe') else 0o100644) << 16
             z.writestr(info, data, compress_type=ZIP_DEFLATED, compresslevel=9)
+
+
+def signed_package(file, version):
+    # Tauri 将版本号写入受签名保护的注释。清单内需要签名内容，不能填 .sig 文件路径。
+    env = os.environ.copy()
+    env.setdefault('TAURI_SIGNING_PRIVATE_KEY_PASSWORD', '')
+    cli = ROOT / 'node_modules/@tauri-apps/cli/tauri.js'
+    subprocess.run(['node', str(cli), 'signer', 'sign', '--app-version', version, str(file)],
+                   check=True, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+    sig = file.with_name(file.name + '.sig')
+    signature = sig.read_text(encoding='ascii').strip()
+    sig.unlink()
+    return {
+        'signature': signature,
+        'url': f'https://github.com/0use-TE/ouse-pets/releases/download/v{version}/{file.name}',
+    }
 
 
 def main():
@@ -49,8 +67,17 @@ def main():
         'CREDITS.txt': credits,
     })
 
+    manifest = out / 'latest.json'
+    update = {
+        'version': version,
+        'platforms': {
+            'windows-x86_64': signed_package(installer, version),
+            'windows-x86_64-portable': signed_package(portable, version),
+        },
+    }
+    manifest.write_text(json.dumps(update, indent=2) + '\n', encoding='utf8', newline='\n')
     sums = ''.join(f'{sha256(p.read_bytes()).hexdigest()}  {p.name}\n'
-                   for p in (installer, portable, offline))
+                   for p in (installer, portable, offline, manifest))
     (out / 'SHA256SUMS.txt').write_text(sums, encoding='ascii', newline='\n')
     print(out)
     print(sums, end='')

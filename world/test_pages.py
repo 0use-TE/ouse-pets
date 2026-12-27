@@ -76,6 +76,27 @@ def check(browser, url, touch):
         db.getItem('jimi-wall') === 'day' && db.getItem('ouse-pets:desk-guide') === '1' &&
         !db.getItem('desk-wallet') && !db.getItem('desk-life') && !!db.getItem('ouse-pets:desk-life');
     }""")
+    # 在隔离存档中模拟抓到九只，核对实际结算、金币尺寸和透明飘字。
+    assert page.evaluate("""() => {
+      const start = jimi.hunt.start;
+      let caught;
+      jimi.hunt.start = f => { caught = f; return start(f); };
+      desk.openShop('earn');
+      document.querySelector('[data-job=hunt]').click();
+      jimi.hunt.start = start;
+      for (let i=0; i<9; i++) caught({x:120, el:document.createElement('i')});
+      const clear = e => {
+        const s = getComputedStyle(e);
+        return s.backgroundColor==='rgba(0, 0, 0, 0)' && s.borderTopWidth==='0px' &&
+          s.boxShadow==='none' && s.pointerEvents==='none' && s.textShadow!=='none';
+      };
+      if (!clear(document.querySelector('.plus'))) return false;
+      document.querySelector('.huntbar button').click();
+      notice('扣嘚 · 今日摸头 +1 金币');
+      const pop = document.querySelector('.pop');
+      return pop.textContent==='×9+3' && pop.querySelector('.coin').getBoundingClientRect().width<=32 &&
+        ['.pop','.pet-talk','#notice'].every(s => clear(document.querySelector(s)));
+    }""")
     assert not errors, errors
     page.close()
     print('PASS', url, 'touch' if touch else 'desktop', 'guide, shop, pets, save isolation and reload')

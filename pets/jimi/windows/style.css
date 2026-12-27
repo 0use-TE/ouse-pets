@@ -1,4 +1,11 @@
 :root { --bar: 0px; }
 html, body.native-index { background: transparent; }
 .native-index { touch-action: none; }
+.update-release { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding-block:7px;
+  border-top:1px dashed #d9ae7d; font-variant-numeric:tabular-nums; }
+.update-release span { margin-left:auto; color:var(--mint); font-size:13px; }
+.update-release[data-phase=error] span { color:#a3442b; }
+.update-release button { height:32px; font-size:13px; }
+.update-release button:hover:not(:disabled) { filter:brightness(1.08); }
+.update-release button:disabled { cursor:default; opacity:.65; }
 .native-index.quiet-desktop { opacity:0; pointer-events:none; }

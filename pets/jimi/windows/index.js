@@ -1,10 +1,13 @@
 import {invoke} from '@tauri-apps/api/core';
 import {listen, emitTo} from '@tauri-apps/api/event';
 import {hitTest} from './hit.js';
+import {makeUpdates} from './updates.js';
 
 let transferring = false;
 const receive = (name, fn) => listen(name, e => fn(e.payload), {target:'pet'});
+const updates = makeUpdates(invoke);
 const native = {
+  updates: updates.controls,
   preferences({fullscreen,edges,avoid,travel}) {
     return invoke('activity_preferences',{fullscreen,edges,avoid,travel});
   },
@@ -56,6 +59,10 @@ function command(action) {
 async function boot() {
   await Promise.all([
     receive('jimi-command', command),
+    receive('update-status', state => {
+      updates.render(state);
+      if (state.phase === 'ready') world.notice('V' + state.next + (state.enabled ? ' 已下载，退出时更新' : ' 已下载，可重启更新'));
+    }),
     receive('desk-surface', data => {
       const d=devicePixelRatio;
       document.body.classList.toggle('quiet-desktop',data.quiet);
@@ -74,6 +81,7 @@ async function boot() {
   hitTest(world, payload => invoke('update_regions', payload));
   await native.preferences(world.life.prefs);
   await invoke('pet_ready');
+  updates.start();
 }
 
 boot().catch(e => { console.error(e); invoke('startup_error'); });

@@ -7,6 +7,7 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 #[serde(default)]
 pub struct Preferences {
     pub top: bool,
+    pub updates: bool,
     monitor: Option<String>,
     // 自主换屏只在本次运行有效，重启仍回到用户手动选择的屏幕。
     #[serde(skip)]
@@ -17,6 +18,7 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             top: true,
+            updates: true,
             monitor: None,
             visiting: None,
         }

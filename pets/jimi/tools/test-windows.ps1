@@ -20,7 +20,7 @@ try {
     if ($job.ExitCode -ne 0) { throw "Test exited with $($job.ExitCode)" }
     $states = $log | ForEach-Object { ConvertFrom-Json -InputObject $_ }
     if ($states.failed -contains $true) { throw 'One or more native checks failed' }
-    foreach ($stage in 'welcome','drawn','hit-test','tray-event','tray','buddy-shop','buddy-fed','buddy-regions','book-regions','furniture-moved','wheel-regions','wheel-return','buddy-trip','pet-shop-shift','desk-life','developer-code','roaming','reward','fed','reopened','hunt','confirm','notice','persisted','pickup','finished') {
+    foreach ($stage in 'welcome','drawn','hit-test','tray-event','tray','buddy-shop','buddy-fed','buddy-regions','book-regions','furniture-moved','wheel-regions','wheel-return','buddy-trip','pet-shop-shift','desk-life','updates','developer-code','roaming','reward','fed','reopened','hunt','confirm','notice','persisted','pickup','finished') {
         if ($states.stage -notcontains $stage) { throw "Missing check $stage" }
     }
 } finally {

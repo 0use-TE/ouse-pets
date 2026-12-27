@@ -244,6 +244,7 @@ window.createDeskBook = function(life,nest,living,native) {
       b.replaceChildren(make('b',{},name),make('i'));
       body.append(b);
     }
+    if(native?.updates)body.append(...native.updates);
     const replay=button('重新查看',()=>tour(),'book-outline');
     replay.setAttribute('aria-label','重新查看新手引导');
     body.append(row('guide-replay',make('b',{},'新手引导'),replay),developer());

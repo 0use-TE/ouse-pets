@@ -8,6 +8,7 @@ mod smoke;
 mod surface;
 mod transfer;
 mod tray;
+mod updates;
 
 use display::{fit, Preferences, Settings};
 use surface::Surface;
@@ -88,6 +89,7 @@ fn main() {
             None,
         ))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Surface::default())
         .manage(popup::State::default())
         .invoke_handler(tauri::generate_handler![
@@ -105,13 +107,16 @@ fn main() {
             transfer::read_save,
             transfer::confirm_import,
             transfer::transfer_error,
+            updates::manage_updates,
         ])
         .setup(|app| {
             let pet = app.get_webview_window("pet").expect("缺少桌宠窗口");
             pet.set_ignore_cursor_events(true)?;
             let prefs = Preferences::load(app.handle());
             pet.set_always_on_top(prefs.top)?;
+            let auto_updates = prefs.updates;
             app.manage(Settings::new(prefs));
+            updates::setup(app.handle(), auto_updates);
             fit(app.handle(), &pet, false)?;
             tray::create(app.handle())?;
             #[cfg(feature = "smoke")]

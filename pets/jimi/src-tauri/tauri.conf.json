@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "identifier": "net.0use.jimi.pet",
   "productName": "小小同桌",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "build": {
     "beforeDevCommand": "node tools/build.mjs windows",
     "beforeBuildCommand": "node tools/build.mjs windows",
@@ -45,6 +45,14 @@
     ],
     "security": {
       "csp": "default-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'self'"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/0use-TE/ouse-pets/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlENDU1ODNERTMzNEZBQTIKUldTaStqVGpQVmhGbldRd0NGakM1RndQbVp2cFc3NDJMUWlvd29lM2E5YnhLR24yL1J0T1ByQ3QK",
+      "requireSignedVersion": true,
+      "windows": { "installMode": "passive" }
     }
   },
   "bundle": {

@@ -274,7 +274,7 @@ window.startJimiDesktop = function (options = {}) {
     const p = popped = make('div', { className: 'pop' }, ...parts.filter(Boolean).map(([i, t]) => make('span', {}, ...(i ? [i] : []), t))), end = Date.now() + ms; p.setAttribute('role', 'status'); document.body.append(p);
     (function follow() {                      // 跟着它走，在气泡上面；顶上放不下就放到脚下
       if (popped !== p) return; const s = jimi.state; if (Date.now() > end || s.gone === 'away') { p.remove(); popped = null; return; }
-      const top = s.y - s.up - 24 - p.offsetHeight, x = Math.min(innerWidth - p.offsetWidth - 6, Math.max(6, s.x + 121 * s.scale - p.offsetWidth / 2)); p.style.transform = `translate(${Math.round(x)}px, ${Math.round(top > 4 ? top : s.y + 236 * s.scale)}px)`; requestAnimationFrame(follow);
+      const top = s.y - s.up - 18 - p.offsetHeight, x = Math.min(innerWidth - p.offsetWidth - 6, Math.max(6, s.x + 121 * s.scale - p.offsetWidth / 2)); p.style.transform = `translate(${Math.round(x)}px, ${Math.round(top > 4 ? top : s.y + 236 * s.scale)}px)`; requestAnimationFrame(follow);
     })();
   }
   function shopState() {

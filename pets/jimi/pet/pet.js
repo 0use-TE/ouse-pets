@@ -247,7 +247,7 @@
 
     // ---- 说话 ----
     const talk = document.createElement('div'); let talkEnd = 0; talk.setAttribute('role', 'status');
-    talk.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;max-width:220px;padding:2px 10px;background:#fdf4e6;color:#17121a;border:3px solid #17121a;font-size:14px;line-height:1.5;pointer-events:none;z-index:2147483002;'; document.body.append(talk);
+    talk.className = 'pet-talk'; talk.style.visibility = 'hidden'; document.body.append(talk);
     function bubble(text, ms = 2600) {
       talk.textContent = text || ''; talk.style.visibility = text ? '' : 'hidden';
       talkEnd = text ? now + ms : 0;

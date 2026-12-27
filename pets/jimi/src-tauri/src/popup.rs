@@ -14,6 +14,7 @@ pub enum View {
         top: bool,
         pass: bool,
         auto: bool,
+        updating: bool,
         multi: bool,
     },
     Confirm {

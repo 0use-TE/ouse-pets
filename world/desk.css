@@ -8,17 +8,11 @@ body > [data-carried] { z-index:2147483490 !important; }
 #game.cushion #shadow { visibility:hidden; }
 #bar #tray canvas, #bar #portrait { width:24px; height:24px; object-fit:contain; }
 #notice { position:fixed; z-index:2147483501; bottom:calc(var(--bar) + 158px); left:50%; transform:translateX(-50%);
-  max-width:90vw; width:max-content; background:var(--paper); border:3px solid var(--ink); padding:4px 12px; pointer-events:none; }
+  max-width:90vw; width:max-content; text-align:center; }
 .buddy-icon { display:block; font-size:24px; }
-.pet-note { position:fixed; z-index:2147483020; pointer-events:none; display:flex; align-items:center;
-  gap:7px; width:max-content; max-width:calc(100vw - 12px); box-sizing:border-box;
-  border:2px solid var(--ink); padding:6px 10px; background:var(--paper); color:var(--ink);
-  font-size:14px; line-height:1.45; box-shadow:2px 2px #28172352; }
+.pet-note { position:fixed; z-index:2147483020; display:flex; align-items:center;
+  gap:6px; width:max-content; max-width:calc(100vw - 12px); }
 .pet-note .buddy-icon { font-size:20px; }
-.pet-note::after { content:''; position:absolute; left:calc(var(--tip) - 8px); bottom:-7px;
-  width:10px; height:10px; background:var(--paper); border:solid var(--ink); border-width:0 2px 2px 0;
-  transform:rotate(45deg); }
-.pet-note.below::after { top:-7px; bottom:auto; transform:rotate(225deg); }
 .stats .hearts { display:flex; gap:1px; font-size:14px; margin-right:auto; margin-left:6px; align-items:center; }
 #yarn, #spark { position:fixed; z-index:2147483002; pointer-events:none; left:0; top:0; }
 #spark { font-size:25px; filter:drop-shadow(0 2px 0 #ffe5b5); }
@@ -60,7 +54,7 @@ body > [data-carried] { z-index:2147483490 !important; }
   color:#183249; height:56px; gap:6px; margin-bottom:6px; }
 .tray-banner > canvas { width:42px; height:auto; align-self:end; }
 .tray-banner span { margin-left:auto; background:#fff5dc; display:flex; align-items:center; gap:4px; padding:2px 6px; font-weight:700; }
-.tray-banner .coin, .pop .coin { width:22px; height:22px; }
+.tray-banner .coin { width:22px; height:22px; }
 .shop .price { color:#754419; }
 .shop .price .coin { width:16px; height:16px; }
 .shop[data-owner=koude] .sample .buddy-icon { font-size:40px; }

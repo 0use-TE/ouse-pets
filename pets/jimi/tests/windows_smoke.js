@@ -163,6 +163,16 @@
       q('[data-tab=settings]').click();
       assert(q('[data-pref=fullscreen]') && q('[data-pref=travel]') && q('[data-pref=reminders]') &&
         !q('.book-body p,.book-body small'),'settings');
+      const updates=q('[data-pref=updates]'), release=q('.update-release');
+      await until(()=>updates?.getAttribute('aria-checked')==='true' && release?.querySelector('b').textContent.includes('V'),'update settings');
+      updates.click();
+      await until(()=>updates.getAttribute('aria-checked')==='false','disable updates');
+      release.querySelector('button').click();
+      await until(()=>release.dataset.phase==='latest','manual update check');
+      assert(updates.getAttribute('aria-checked')==='false' && !release.querySelector('button').disabled,'manual check changed preference');
+      updates.click();
+      await until(()=>updates.getAttribute('aria-checked')==='true' && release.dataset.phase==='latest','enable updates');
+      await report({stage:'updates',version:release.querySelector('b').textContent});
       const input=q('.book-code input');
       input.focus();
       assert(document.activeElement===input,'code input focus');
@@ -363,6 +373,12 @@
     await until(() => q('.huntbar') && q('.mouse'), 'shop to hunt');
     q('.huntbar button').click();
     assert(!q('.huntbar'), 'hunt did not stop');
+    for (const selector of ['.pop', '.pet-talk']) {
+      const node = q(selector), style = getComputedStyle(node);
+      assert(node.textContent && style.backgroundColor==='rgba(0, 0, 0, 0)' &&
+        style.borderTopWidth==='0px' && style.boxShadow==='none' && style.textShadow!=='none' &&
+        style.pointerEvents==='none','opaque pet feedback '+selector);
+    }
     await report({stage:'hunt'});
     assert(!await invoke('confirm_import', {fish:12}), 'Escape accepted import');
     assert(await invoke('confirm_import', {fish:45}), 'import confirmation ignored');
