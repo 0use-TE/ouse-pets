@@ -32,6 +32,24 @@ const tiles = {
     '........#oob#...','........#foo#...','..###...#boo#...','.#fo#..#foob#...','.#oo###foob#....',
     '.#bofbbboob#....','..#ooboobb#.....','...##bbb##......','.....###........'
   ],
+  blueberry:[
+    '....###....####.','....#hg####ggh#.','.....#hg#gggh#..','...####bhhh##...',
+    '..#luuu###b###..','.#lwwuvv#uluuv#.','.#luuviv#lwuvv#.','.#uuvvv###uvvi#.',
+    '..#uvv#llv#vi#..','...###lwwuv##...','..#lu#luuuvv#...','.#lwuv#uvviv#...',
+    '.#uuvvi#vvi#....','..#vvi#i###.....','...###..........'
+  ],
+  chicken:[
+    '....######......','..##ffffff##....','.#fyyoooosoo#...','.#ywoooobsoob#..',
+    '#fyoooobsosob#..','#fooobssosssb#..','#sosbsoossbb#...','#bossoossbbb#...',
+    '.#bssssbbb##....','.#bbbbbbb#f##...','..#######.#ww#..','..........#ww###',
+    '...........#www#','..........#fwww#','..........#ww##.','...........##...'
+  ],
+  pumpkin:[
+    '...........###..','..........#gg#..','......####gh#...','....##wwwhh##...',
+    '..##wwppwwgg##..','.#wggwpwwwggyw#.','.#hghwwyywwwfw#.','##fffffwwfffff##',
+    '#yyooooooooooyy#','#oyyoyyyyoyyooo#','#fysoyyyyooyosb#','#oysooyyysoyssb#',
+    '.#osooyyosbssb#.','.#sssboosbsssb#.','..###bsssb###...','.....#####......'
+  ],
   heart: [
     '..####....####..','.#pppp#..#pppp#.', '#pwwppp##pppppp#',
     '#pwpppppppppppr#','#pppppppppppppr#','#pppppppppppprr#',
@@ -86,7 +104,7 @@ const tiles = {
   expand: ['######....######','######....######','##............##','##............##','##............##','##............##','................','................','................','................','##............##','##............##','##............##','##............##','######....######','######....######'],
   help: ['....######....','..##########..','.###......###.','.###......###.','..........###.','.........###..','.......####...','.....####.....','.....###......','.....###......','..............','.....###......','.....###......']
 };
-const colors = {'#':'#462831', p:'#ff6969',r:'#e73949',d:'#af303b', w:'#fffce8', y:'#ffdd58', o:'#fd9a36', b:'#9b5735', c:'#a55e3c', f:'#ffdaa1',s:'#f09c6e',g:'#9adb4b',h:'#54943e',l:'#8ccffe',u:'#548ad9'};
+const colors = {'#':'#462831', p:'#ff6969',r:'#e73949',d:'#af303b', w:'#fffce8', y:'#ffdd58', o:'#fd9a36', b:'#9b5735', c:'#a55e3c', f:'#ffdaa1',s:'#f09c6e',g:'#9adb4b',h:'#54943e',l:'#8ccffe',u:'#548ad9',v:'#5254ad',i:'#353470'};
 function icon(name) {
   const tile = tiles[name==='empty'?'heart':name];
   let body='';
@@ -106,3 +124,9 @@ function icon(name) {
   return '<svg aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges">'+body+'</svg>';
 }
 document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
+
+window.koudeFrames={
+  idle:[53,17,405,310,433],pat:[522,17,406,311,433],eat:[990,15,404,312,433],
+  sniff:[96,367,302,299,352],flat:[518,412,401,256,445],sleep:[1011,394,378,274,396],
+  walk:[53,752,430,271,455],ball:[551,735,353,304,345],front:[1019,740,340,285,366]
+};

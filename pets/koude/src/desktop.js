@@ -112,7 +112,11 @@ function populate(id,win){
   }
   if(id==='shop'){
     let chosen;
-    for(const [key,title,desc] of [['worm','面包虫','扣嘚最喜欢的脆脆小零食。'],['egg','鸡蛋','剥好壳，分一小口给它。'],['apple','苹果','咔嚓一口，甜甜的。']]){
+    for(const [key,title,desc] of [
+      ['apple','苹果','咔嚓一口，甜甜的。'],['egg','鸡蛋','剥好壳，分一小口给它。'],
+      ['worm','面包虫','扣嘚最喜欢的脆脆小零食。'],['blueberry','蓝莓','吃得鼻尖都变蓝了。'],
+      ['chicken','鸡腿','一口接一口，吃得好饱。'],['pumpkin','南瓜盅','软糯糯的，先吃哪一口呢？']
+    ]){
       const b=button(title,key);b.append(title);
       b.onclick=()=>{
         chosen=key;

@@ -5,7 +5,7 @@ from pathlib import Path
 from shutil import copyfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from standalone import ROOT, desktop
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def archive(path, files):
@@ -33,28 +33,24 @@ def main():
 
     out = release / f'v{version}'
     out.mkdir(parents=True, exist_ok=True)
-    installer = out / f'Jimi-{version}-setup.exe'
-    portable = out / f'Jimi-{version}-portable.zip'
-    offline = out / f'Jimi-{version}-offline.zip'
-    web = out / f'jimi-web-{version}.zip'
-    module = out / f'jimi-pet-web-{version}.tgz'
+    installer = out / f'Ouse-Pets-{version}-windows-x64-setup.exe'
+    portable = out / f'Ouse-Pets-{version}-windows-x64-portable.zip'
+    offline = out / f'Ouse-Pets-{version}-offline.zip'
 
     credits = (ROOT / 'build/windows/CREDITS.txt').read_bytes()
     copyfile(setup, installer)
     archive(portable, {
-        'Jimi.exe': exe,
+        '小小同桌.exe': exe,
         'Windows使用说明.md': (ROOT / 'windows/README.md').read_bytes(),
         'CREDITS.txt': credits,
     })
     archive(offline, {
-        '基米桌宠.html': desktop().encode('utf-8'),
+        '小小同桌.html': (ROOT.parents[1] / 'dist/小小同桌.html').read_bytes(),
         'CREDITS.txt': credits,
     })
-    for artifact in (web, module):
-        copyfile(release / artifact.name, artifact)
 
     sums = ''.join(f'{sha256(p.read_bytes()).hexdigest()}  {p.name}\n'
-                   for p in (installer, portable, offline, web, module))
+                   for p in (installer, portable, offline))
     (out / 'SHA256SUMS.txt').write_text(sums, encoding='ascii', newline='\n')
     print(out)
     print(sums, end='')

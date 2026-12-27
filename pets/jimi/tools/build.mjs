@@ -1,6 +1,6 @@
 // 三个入口共用同一份页面样式、动画、像素图和养成规则。
 import { build, transform } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -15,14 +15,17 @@ const version = JSON.parse(read('package.json')).version;
 const scripts = [...html.matchAll(/<script src="([\w-]+\.js)"><\/script>/g)].map(m => m[1]);
 const styles = read('pet/desktop.css');
 const banner = '/*! 基米桌宠 v' + version + ' | https://github.com/0use-TE/jimi-pet | 猫叫 Dcrosby / Tobias Puderer (CC BY-SA 3.0，已剪辑) · 呼噜 Mysid (PD) | https://0use.net/jimi-pet/embed/CREDITS.txt */';
-const es = { bundle: true, minify: true, charset: 'utf8', target: ['es2020'], legalComments: 'none' };
+const es = { absWorkingDir:process.cwd(), bundle: true, minify: true, charset: 'utf8', target: ['es2020'], legalComments: 'none' };
 const credits = read('README.md').split('## 素材说明')[1].trim() + '\n';
+const desktopCredits = credits + '\n扣嘚动作图（koude.png）由 imagegen 生成。\n';
 const data = name => 'data:' + (name.endsWith('.png') ? 'image/png' : 'audio/mpeg') +
   ';base64,' + readFileSync('pet/' + name).toString('base64');
 
 async function windows() {
   const out = 'build/windows';
   mkdir(out);
+  // 增量构建也要移除已合并的小铺窗口和下架的小游戏。
+  for (const file of ['shop.html','shop.css','native-shop.js','arcade.js']) rmSync(out + '/' + file, { force:true });
   for (const dir of ['sprites', 'sounds']) {
     mkdir(out + '/' + dir);
     for (const f of readdirSync('pet/' + dir)) {
@@ -30,27 +33,33 @@ async function windows() {
     }
   }
   for (const f of scripts) copy('pet/' + f, out + '/' + f);
-  // 原网页的小屏断点按整张桌面计算。独立小铺按窗口内容区计算。
-  const custom = '\n' + read('windows/style.css');
+  const buddy = ['icons.js','faces.js','idle.js','pet.js'];
+  const world = ['shifts.js','wallet.js','life.js','furniture.js','nest.js','living.js','guide.js','book.js','buddy.js','petshop.js','work.js','desk.js'];
+  for (const f of buddy) copy('../koude/src/' + f, out + '/koude-' + f);
+  for (const f of world) copy('../../world/' + f, out + '/' + f);
+  copy('../koude/assets/koude.png', out + '/koude.png');
+  const custom = '\n' + read('../koude/src/pet.css') + '\n' + read('../../world/desk.css') + '\n' + read('../../world/book.css') + '\n' + read('../../world/work.css') + '\n' + read('windows/style.css');
   write(out + '/style.css', styles + custom);
-  write(out + '/shop.css', styles.replaceAll('max-width: 639px', 'max-width: 520px')
-    .replace('max-height: 500px', 'max-height: 290px') + custom);
-  write(out + '/CREDITS.txt', credits);
+  write(out + '/CREDITS.txt', desktopCredits);
   function page(name, title, body, files) {
-    const tags = files.map(f => '<script src="' + f + '"></script>').join('\n');
+    const tags = files.map(f => '<script src="' + f + '"' +
+      (f === 'koude-pet.js' ? ' data-atlas="koude.png"' : '') + '></script>').join('\n');
     write(out + '/' + name + '.html', '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title +
-      '</title><link rel="stylesheet" href="' + (name === 'shop' ? 'shop' : 'style') + '.css"></head>\n<body class="native-' + name + '">' +
+      '</title><link rel="stylesheet" href="style.css"></head>\n<body class="native-' + name + '">' +
       body + '\n' + tags + '\n<script src="native-' + name + '.js"></script>\n</body></html>\n');
   }
-  page('index', '基米桌宠', '<div id="wins"></div>', scripts);
-  page('shop', '基米小铺', '<main class="win" id="store" aria-label="基米小铺"></main>', [
-    'sprites.js','food.js','hunt.js','art.js','pond.js','shop.js',
+  // 只复用宠物画布，壁纸、桌面图标和任务栏交给 Windows。
+  const desktop = read('../../index.html');
+  const stage = desktop.slice(desktop.indexOf('<div id="wins">'), desktop.indexOf('<footer id="bar"'));
+  if (!stage.includes('id="pet"')) throw new Error('找不到双宠舞台');
+  page('index', '小小同桌 · 基米和扣嘚', stage, [
+    ...scripts, ...world, ...buddy.map(f => 'koude-' + f),
   ]);
   copy('art/head.png', out + '/head.png');
   copy('windows/tray.css', out + '/tray.css');
   copy('windows/tray.html', out + '/tray.html');
-  for (const name of ['index', 'shop', 'tray']) await build({
+  for (const name of ['index', 'tray']) await build({
     ...es, entryPoints: ['windows/' + name + '.js'], outfile: out + '/native-' + name + '.js',
     format: 'iife',
   });
@@ -100,19 +109,28 @@ async function embed() {
   console.log('网页接入文件已生成', out + '/jimi.js');
 }
 
+function desktop() {
+  const out = '../../dist';
+  mkdir(out);
+  copy('src-tauri/target/release/jimi-pet.exe', out + '/小小同桌.exe');
+  copy('windows/README.md', out + '/Windows使用说明.md');
+  copy('build/windows/CREDITS.txt', out + '/CREDITS.txt');
+}
+
 function release() {
   mkdir('release');
-  const version = JSON.parse(read('src-tauri/tauri.conf.json')).version;
+  const {productName, version} = JSON.parse(read('src-tauri/tauri.conf.json'));
   const dir = 'src-tauri/target/release';
-  const installer = readdirSync(dir + '/bundle/nsis').find(n => n.endsWith('-setup.exe') && n.includes(version));
+  const installer = readdirSync(dir + '/bundle/nsis').find(n =>
+    n.startsWith(productName + '_' + version + '_') && n.endsWith('-setup.exe'));
   if (!installer) throw new Error('未找到当前版本的 NSIS 安装包');
-  copy(dir + '/bundle/nsis/' + installer, 'release/Jimi-' + version + '-setup.exe');
-  copy(dir + '/jimi-pet.exe', 'release/Jimi.exe');
-  write('release/CREDITS.txt', credits);
+  copy(dir + '/bundle/nsis/' + installer, 'release/' + installer);
+  copy(dir + '/jimi-pet.exe', 'release/小小同桌.exe');
+  write('release/CREDITS.txt', desktopCredits);
   copy('windows/README.md','release/Windows使用说明.md');
 }
 
-const tasks = { windows, embed, release };
+const tasks = { windows, desktop, embed, release };
 const mode = process.argv[2];
-if (!Object.hasOwn(tasks, mode)) throw new Error('请选择 windows、embed 或 release');
+if (!Object.hasOwn(tasks, mode)) throw new Error('请选择 windows、desktop、embed 或 release');
 await tasks[mode]();

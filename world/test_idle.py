@@ -11,6 +11,7 @@ def run(browser, file):
     errors = []
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.add_init_script("localStorage.setItem('desk-met','1')")
+    page.add_init_script("localStorage['desk-guide']='1'")
     page.goto(file.as_uri())
     page.wait_for_function('previous>0')
     pet = page.locator('#pet')
@@ -62,10 +63,11 @@ def run(browser, file):
     page.emulate_media(reduced_motion='reduce')
     grid.get_by_text('星星眼',exact=True).click()
     page.wait_for_function("reduced.matches && actor.dataset.face==='star' && idleFrame===0")
-    # 给透明画布铺上固定底色，避免经过的基米影响截图比较。
-    page.add_style_tag(content='#pet { background: #fff; }')
+    # 画布边缘有亚像素，截图会向外取整。白底向外延伸两像素，隔离经过的基米。
+    page.add_style_tag(content='#pet { background: #fff; box-shadow: 0 0 0 2px #fff; }')
     first = pet.screenshot()
-    page.wait_for_timeout(250)
+    page.wait_for_function('start => age >= start + .25', arg=page.evaluate('age'))
+    assert page.evaluate("mode==='emote' && actor.dataset.face==='star' && idleFrame===0")
     assert first == pet.screenshot()
     page.click('[data-app=album] .close')
     assert not errors, errors
@@ -78,6 +80,7 @@ def touch_preview(browser, file):
                             has_touch=True, offline=True)
     page.set_default_timeout(5000)
     page.add_init_script("localStorage.setItem('desk-met','1')")
+    page.add_init_script("localStorage['desk-guide']='1'")
     page.goto(file.as_uri())
     page.wait_for_function('previous>0')
     page.tap('#buddy')

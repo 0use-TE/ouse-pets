@@ -13,6 +13,7 @@ def run(browser, path, touch):
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('requestfailed', lambda r: errors.append(r.url[:90]))
     page.set_default_timeout(7000)
+    page.add_init_script("localStorage['desk-guide']='1'")
     page.goto(path.as_uri())
     click = page.tap if touch else page.click
     pet = page.locator('#pet')
@@ -62,10 +63,10 @@ def run(browser, path, touch):
     click('[data-face=star]')
     page.wait_for_function("mode === 'emote' && actor.dataset.face === 'star'")
     click('[data-app=album] .close')
-    click('#apps [aria-label="小铺"]')
-    expect(page.locator('[data-app=shop] header span')).to_have_text('小铺')
-    coins = int(page.locator('.wallet b').text_content())
-    click('[data-page=snacks]')
+    click('#apps [aria-label="同桌小屋"]')
+    expect(page.locator('[data-book=shop] header strong')).to_have_text('同桌小屋')
+    coins = int(page.locator('.book-cash b').text_content())
+    click('[data-pet=koude]')
     balance = page.evaluate('companion.fish')
     click('[data-item=egg]')
     click('.serve')
@@ -73,7 +74,7 @@ def run(browser, path, touch):
     assert page.evaluate('companion.fish') == balance - 2
     assert page.evaluate('desk.snapshot().state.fish') == coins - 2
     if page.locator('.shop').is_visible():
-        click('[data-app=shop] .close')
+        click('.book-close')
     click('#buddy')
     click('text=游戏')
     click('text=贴贴')

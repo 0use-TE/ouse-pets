@@ -26,7 +26,7 @@ window.createPetArt = function () {
   function facePic(key) {
     const c = make('canvas', { width: cut.w, height: cut.h }), g = c.getContext('2d'), F = S.faces;
     const i = F.list.findIndex(f => f.key === key);
-    Promise.all([body.decode(), patch.decode()]).then(() => {
+    c.ready=Promise.all([body.decode(), patch.decode()]).then(() => {
       g.drawImage(body, F.x + cut.x, F.y, cut.w, cut.h, 0, 0, cut.w, cut.h);
       g.drawImage(patch, i % S.cols * F.w + cut.x, Math.floor(i / S.cols) * F.h, cut.w, cut.h, 0, F.dy[0], cut.w, cut.h);
     }, () => {});

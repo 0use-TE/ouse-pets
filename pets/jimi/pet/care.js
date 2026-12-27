@@ -24,7 +24,7 @@ window.createCare = function (onChange, clock = () => Date.now(), KEY = 'jimi-ca
   }
   function snapshot() {
     // 兼容原有小铺的 fish 接口，另一只宠物消费后也能立刻读到最新余额。
-    return { ...s, get fish() { return balance(); }, level: level() };
+    return { ...s, get fish() { return balance(); }, get unlimited() { return !!wallet?.unlimited; }, level: level() };
   }
   const today = (ago = 0) => { const d = new Date(clock()); d.setDate(d.getDate() - ago); return d.toDateString(); };
   const hour = () => new Date(clock()).getHours(), night = () => hour() >= 23 || hour() < 7, meal = () => [8, 12, 18].includes(hour());
@@ -77,7 +77,7 @@ window.createCare = function (onChange, clock = () => Date.now(), KEY = 'jimi-ca
     },
     netFish() { const n = award('pond'); if (n) add(); return n; },
     order(n) {
-      if (s.order || !Number.isSafeInteger(n) || n < 1 || balance() < n) return false;
+      if (s.order || !Number.isSafeInteger(n) || n < 1 || (!wallet && balance() < n)) return false;
       if (wallet) { if (!wallet.reserve(KEY,n)) return false; }
       else s.fish -= n;
       s.order = n; add(); return true;
@@ -96,7 +96,7 @@ window.createCare = function (onChange, clock = () => Date.now(), KEY = 'jimi-ca
         s.day = today(); earn(n); add(); return { n, why: 'day', streak: s.streak };
       }
       if (s.stay >= STAY.ms) { s.stay = 0; if (s.stayed < STAY.day) { s.stayed++; earn(1); add(); return { n: 1, why: 'stay' }; } }
-      if (balance() > 0 || wallet?.total > 0) { s.empty = 0; return null; }
+      if (wallet?.unlimited || balance() > 0 || wallet?.total > 0) { s.empty = 0; return null; }
       if (!s.empty) { s.empty = clock(); add(); return null; }
       if (clock() - s.empty < DRIP) return null;
       earn(1); add(); return { n: 1, why: 'found' };
@@ -109,6 +109,10 @@ window.createCare = function (onChange, clock = () => Date.now(), KEY = 'jimi-ca
     tripLeft: () => s.trip ? Math.max(0, s.trip - clock()) : null, // 还有多久回来；没出门是 null
     recall() { s.trip = 0; add(); },
     get(key, price = 0) { if (s.own[key]) return true; if (wallet ? !wallet.spend(price) : s.fish < price) return false; if (!wallet) s.fish -= price; s.own[key] = 1; add(); return true; }, // 买家当
+    finishShift({full,complete}) {
+      add();
+      add({full:Math.max(Math.min(10,s.full)-s.full,full),mood:complete?6:0,bond:complete?2:0});
+    },
     focusDone() { add(); const n = s.focused < 3 ? 2 : 0; s.focused++; earn(n); add({ mood: 5, bond: 2 }); return n; }, // 陪你专注完一次
     give() { add(); if (s.gave) return false; s.gave = 1; earn(1); add(); return true; },       // 它送你一条鱼，一天一次
     souvenir(all) {                           // 出门偶尔带回纪念品；重复的换一条鱼，集齐送 20 条

@@ -5,6 +5,68 @@ from playwright.sync_api import sync_playwright, expect
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def hover(browser, file):
+    # 两端分别复现朝外空间不足的情况，再检查表情换行、窄屏换页。
+    for width, x, cat, side in [
+            (1100, .281, .5, 1), (1100, .72, .5, -1), (660, .12, .85, 1),
+            (512, .1, .82, 1), (320, .76, .16, 0)]:
+        page = browser.new_page(viewport={'width':width, 'height':700}, offline=True, reduced_motion='reduce')
+        page.set_default_timeout(3000)
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.add_init_script(f"""
+            localStorage['jimi-spot']=JSON.stringify({{x:{cat},up:0}});
+            localStorage['koude-spot']=JSON.stringify({{x:{x},up:80}});
+            localStorage['desk-met']='1';
+        """)
+        page.add_init_script("localStorage['desk-guide']='1'")
+        page.goto(file.as_uri())
+        page.wait_for_function('previous>0')
+        page.click('#pet', button='right')
+        root = page.locator('.menu[aria-label="扣嘚菜单"]')
+        sub = page.locator('.menu:not([aria-label])')
+        initial = root.bounding_box()
+        for name, item in [('动作','摸摸头'), ('东西','毛线球'), ('游戏','找面包虫'), ('表情','好奇')]:
+            button = root.locator('button').filter(has_text=name)
+            if side:
+                button.hover()
+            else:
+                button.click()
+            expect(button).to_have_attribute('aria-expanded', 'true')
+            expect(sub).to_have_count(1)
+            expect(sub).to_contain_text(item)
+            assert sub.evaluate("""e => {
+                const r=e.getBoundingClientRect();
+                return r.left>=7 && r.right<=innerWidth-7 && r.top>=7 && r.bottom<=base-7 &&
+                    e.scrollWidth<=e.clientWidth+1;
+            }"""), (width, name)
+            if side:
+                assert root.bounding_box() == initial
+                box = sub.bounding_box()
+                gap = (box['x']-initial['x']-initial['width'] if side>0
+                       else initial['x']-box['x']-box['width'])
+                assert -4 <= gap <= 0, (width, name, gap)
+                expect(root.locator('[aria-expanded=true]')).to_have_count(1)
+            else:
+                expect(root).to_be_hidden()
+            if name == '东西':
+                assert sub.evaluate("""el => [...el.querySelectorAll('.ico canvas')].every(c=>{
+                    const r=c.getBoundingClientRect(), s=c.parentElement.getBoundingClientRect();
+                    return r.left>=s.left && r.right<=s.right && r.top>=s.top && r.bottom<=s.bottom;
+                })""")
+            if name == '表情':
+                expect(sub.locator('.koude-faces button')).to_have_count(36)
+                sub.locator('button').filter(has_text=item).click()
+                expect(page.locator('.menu')).to_have_count(0)
+                assert page.evaluate("mode==='emote'")
+            elif not side:
+                sub.locator('button').filter(has_text='返回').click()
+                expect(root).to_be_visible()
+        assert not errors, errors
+        page.close()
+    print('PASS',file.name,'hover in both directions, wrap, fallback, selection',flush=True)
+
+
 def run(browser, file):
     page = browser.new_page(viewport={'width': 900, 'height': 570}, offline=True, reduced_motion='reduce')
     page.set_default_timeout(4000)
@@ -14,6 +76,7 @@ def run(browser, file):
     page.add_init_script("""window.addEventListener('contextmenu', e => {
         if (e.target.id === 'pet') { e.preventDefault(); e.stopImmediatePropagation(); }
     }, {capture:true, once:true})""")
+    page.add_init_script("localStorage['desk-guide']='1'")
     page.goto(file.as_uri())
     page.wait_for_function('previous>0')
     click = page.click
@@ -61,10 +124,14 @@ def run(browser, file):
         check_menu(name+'菜单')
         expect(page.locator('.menu')).not_to_contain_text('一起玩')
         expect(page.locator('.menu')).not_to_contain_text('待机')
+        expect(page.locator('.menu')).not_to_contain_text('小铺')
+        expect(page.get_by_role('menuitem',name='同桌小屋',exact=True)).to_have_count(1)
         for text in ['肚子','心情','亲密','动作','表情','东西','游戏','收起到托盘']:
             expect(page.locator('.menu')).to_contain_text(text)
         click(button,button='right')
         check_menu(name+'托盘菜单')
+        expect(page.locator('.menu')).not_to_contain_text('小铺')
+        expect(page.get_by_role('menuitem',name='同桌小屋',exact=True)).to_have_count(1)
         item('鼠标穿透')
         click(button,button='right')
         expect(page.get_by_role('menuitemcheckbox')).to_have_attribute('aria-checked','true')
@@ -96,13 +163,13 @@ def run(browser, file):
     expect(page.locator('.pond-title')).to_contain_text('剩3次')
     expect(page.locator('[data-job=tease]')).to_have_count(0)
     expect(page.locator('[data-job=hunt]')).to_contain_text('找面包虫')
-    click('[data-page=food]')
-    click('[data-page=earn]')
+    click('[data-pet=jimi]')
     expect(page.locator('[data-job=tease]')).to_be_visible()
     expect(page.locator('[data-job=hunt]')).to_contain_text('抓老鼠')
-    expect(page.locator('.wallet b')).to_have_text('11')
-    click('[data-page=snacks]')
-    expect(page.locator('.wallet b')).to_have_text('11')
+    expect(page.locator('.book-cash b')).to_have_text('11')
+    click('[data-pet=koude]')
+    click('[data-page=food]')
+    expect(page.locator('.book-cash b')).to_have_text('11')
     click('[data-item=worm]')
     click('.serve')
     assert balances() == [8,8]
@@ -119,9 +186,13 @@ def run(browser, file):
     click('#buddy')
     item('游戏')
     item('出门觅食')
-    expect(page.locator('#pet')).to_be_hidden()
+    expect(page.locator('#game')).to_have_attribute('data-trip','going')
+    expect(page.locator('#animal')).to_have_attribute('data-mode','walk')
+    expect(page.locator('#pet')).to_be_hidden(timeout=7500)
     click('#buddy')
     item('叫它回来')
+    expect(page.locator('#game')).to_have_attribute('data-trip','back')
+    page.wait_for_function("!companion.traveling",timeout=7500)
     expect(page.locator('#pet')).to_be_visible()
     assert state()['trips'] == 1 and not state()['trip']
     click('#buddy')
@@ -155,5 +226,6 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         for file in [ROOT / 'index.html', ROOT / 'dist/小小同桌.html']:
+            hover(browser, file)
             run(browser, file)
         browser.close()

@@ -1,5 +1,5 @@
 import {invoke} from '@tauri-apps/api/core';
-import {listen} from '@tauri-apps/api/event';
+import {listen, emitTo} from '@tauri-apps/api/event';
 import './tray-icons.js';
 const trayIcon = window.trayIcon;
 
@@ -12,32 +12,29 @@ let current, busy, errorTimer;
 
 for (const b of menu.querySelectorAll('.choices button')) {
   const action = b.dataset.action;
-  if (action !== 'toggle') b.prepend(action === 'shop' ? art.icon('shop') : trayIcon(action));
+  if (action === 'buddy') {
+    const avatar = document.createElement('canvas');
+    avatar.width = avatar.height = 64;
+    const image = new Image();
+    image.onload = () => avatar.getContext('2d').drawImage(image,1019,740,340,285,0,5,64,54);
+    image.src = 'koude.png';
+    b.prepend(avatar);
+  } else if (action !== 'toggle') b.prepend(action === 'book' ? window.deskPicture('house') : trayIcon(action));
 }
 
 function balance(root, n) {
   const el = root.querySelector('.balance');
-  el.hidden = !Number.isSafeInteger(n);
+  el.hidden = n !== '∞' && !Number.isSafeInteger(n);
   if (el.hidden) return;
-  const icon = art.fishIcon();
+  const icon = art.icon('coin');
   icon.style.removeProperty('width');
-  el.title = n + ' 条小鱼干';
+  el.title = n === '∞' ? '无限金币' : n + ' 枚金币';
   el.replaceChildren(icon, root === menu && n > 9999 ? '9999+' : String(n));
 }
 
-// 托盘只读余额，所有交易均由桌宠窗口处理。
-function updateWallet() {
-  let fish;
-  try { fish = JSON.parse(localStorage.getItem('jimi-care'))?.fish; } catch {}
-  balance(menu, fish);
-}
-addEventListener('storage', e => {
-  if (!menu.hidden && e.key === 'jimi-care') updateWallet();
-});
-
 function updateMenu(view) {
   const toggle = item('toggle');
-  toggle.querySelector('span').textContent = view.visible ? '隐藏基米' : '显示基米';
+  toggle.querySelector('span').textContent = view.visible ? '隐藏双宠' : '显示双宠';
   toggle.querySelector('canvas')?.remove();
   toggle.prepend(trayIcon(view.visible ? 'hide' : 'toggle'));
   item('screen').hidden = !view.multi;
@@ -72,14 +69,17 @@ async function present({id, view}) {
   menu.hidden = view.kind !== 'menu';
   promptBox.hidden = !menu.hidden;
   if (!menu.hidden) {
-    updateWallet();
+    // 由桌宠窗口扣掉未吃到的食物预留款，存档中只记录总额。
+    emitTo('pet', 'balance-request');
     updateMenu(view);
     document.activeElement?.blur();
     window.scrollTo(0, 0);
   } else {
     const confirm = view.kind === 'confirm';
     document.getElementById('subject').textContent = confirm ? '导入存档？' : view.title;
-    document.getElementById('message').textContent = confirm ? '导入后会覆盖当前进度。' : view.message;
+    const single = {'jimi-pet':'基米', 'koude-pet':'扣嘚'}[view.format];
+    const hint = single ? '覆盖'+single+'的进度，共用金币保持不变。' : '恢复双宠进度和金币。存档含日记和小窝时一并恢复。';
+    document.getElementById('message').textContent = confirm ? hint : view.message;
     balance(promptBox, view.fish);
     item('cancel').hidden = !confirm;
     item('accept').textContent = confirm ? '导入' : '知道了';
@@ -118,5 +118,7 @@ document.addEventListener('keydown', e => {
   buttons[e.key === 'Home' ? 0 : e.key === 'End' ? last : next].focus();
 });
 
-listen('jimi-popup', ({payload}) => present(payload), {target:'tray'})
-  .then(() => invoke('popup_ready'));
+Promise.all([
+  listen('balance', ({payload}) => balance(menu,payload), {target:'tray'}),
+  listen('jimi-popup', ({payload}) => present(payload), {target:'tray'}),
+]).then(() => invoke('popup_ready'));

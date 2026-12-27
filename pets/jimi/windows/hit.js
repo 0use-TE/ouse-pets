@@ -21,9 +21,14 @@ function outline(canvas, step) {
   return rows;
 }
 
-export function hitTest(app, submit) {
+export function hitTest(world, submit) {
+  const app = world.desk;
   const cat = app.jimi;
   const canvas = cat.el.querySelector('canvas');
+  // 扣嘚的关节和呼吸是连续动画。按屏幕尺寸取样，避免每帧读取完整图集。
+  const mask = document.createElement('canvas');
+  const paint = mask.getContext('2d', {willReadFrequently:true});
+  let buddyRows = [], sampleAt = -Infinity, pose;
   const cache = new Map(), goods = new WeakMap();
   let last = '', sent = -Infinity, drag = false, pending = false;
   function capture(e) {
@@ -45,11 +50,12 @@ export function hitTest(app, submit) {
       if (right > left && bottom > top)
         regions.push([Math.floor(left*d), Math.floor(top*d), Math.ceil(right*d), Math.ceil(bottom*d)]);
     }
-    function pixels(el, rows) {
-      const r = el.getBoundingClientRect(), sx = r.width / el.width, sy = r.height / el.height;
+    function pixels(el, rows, source = el) {
+      const r = el.getBoundingClientRect(), sx = r.width / source.width, sy = r.height / source.height;
       for (const [l, y, x, b] of rows) rect(r.left+l*sx, r.top+y*sy, r.left+x*sx, r.top+b*sy);
     }
-    const s = cat.state, enabled = !s.gone && !app.hunting;
+    const s = cat.state, enabled = !s.gone && !world.hunting && !world.hiddenPets.has('tray');
+    cat.el.classList.toggle('pass', world.hunting);
     const cursor = enabled ? 'auto' : 'none';
     if (canvas.style.pointerEvents !== cursor) canvas.style.pointerEvents = cursor;
     if (enabled && cat.drawKey) {
@@ -60,9 +66,28 @@ export function hitTest(app, submit) {
       }
       pixels(canvas, cache.get(key));
     }
+    const pet = world.pet;
+    if (pet.style.pointerEvents !== (world.hunting ? 'none' : 'auto'))
+      pet.style.pointerEvents = world.hunting ? 'none' : 'auto';
+    if (!world.hunting && !world.game.hidden && !world.hiddenPets.has('buddy')) {
+      const frame = pet.parentElement.dataset.pose;
+      if (t - sampleAt >= 60 || pose !== frame) {
+        const r = pet.getBoundingClientRect();
+        const w = Math.ceil(r.width*d), h = Math.ceil(r.height*d);
+        if (w && h) {
+          if (mask.width !== w || mask.height !== h) { mask.width = w; mask.height = h; }
+          paint.clearRect(0,0,w,h);
+          paint.drawImage(pet,0,0,w,h);
+          buddyRows = outline(mask, Math.max(2,Math.round(2*d)));
+          sampleAt = t;
+          pose = frame;
+        }
+      }
+      pixels(pet, buddyRows, mask);
+    }
     const hand = drag ? 'grabbing' : 'grab';
     if (canvas.style.cursor !== hand) canvas.style.cursor = hand;
-    for (const el of document.querySelectorAll('.menu:not([hidden]), .mouse:not(.down), .huntbar, body > canvas')) {
+    for (const el of document.querySelectorAll('.menu:not([hidden]), .mouse:not(.down), .huntbar, body > canvas, [data-desk-hit]:not([hidden])')) {
       if (el instanceof HTMLCanvasElement) {
         if (el.style.pointerEvents === 'none') continue; // 落下的食物
         if (!goods.has(el)) goods.set(el, outline(el, 1));

@@ -3,21 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>基米菜单</title>
+  <title>小小同桌</title>
   <link rel="stylesheet" href="tray.css">
   <script defer src="sprites.js"></script>
   <script defer src="art.js"></script>
+  <script defer src="furniture.js"></script>
+  <script defer src="nest.js"></script>
   <script defer src="native-tray.js"></script>
 </head>
 <body>
-<main id="context" role="menu" aria-label="基米桌宠" hidden>
+<main id="context" role="menu" aria-label="小小同桌" hidden>
   <button class="banner" data-action="menu" role="menuitem" aria-label="基米菜单">
     <img class="portrait" alt="" src="head.png">
-    <b>基米菜单</b><span class="balance" title="小鱼干"></span>
+    <b>基米菜单</b><span class="balance" title="金币"></span>
   </button>
   <div class="choices" role="none">
-    <button data-action="shop" role="menuitem">基米小铺</button>
-    <button data-action="recall" role="menuitem">叫它回来</button>
+    <button data-action="buddy" role="menuitem">扣嘚菜单</button>
+    <button data-action="book" role="menuitem">同桌小屋</button>
+    <button data-action="recall" role="menuitem">叫它们回来</button>
     <button data-action="toggle" role="menuitem"><span></span></button>
     <button data-action="screen" role="menuitem">移到下一屏</button>
     <hr>
@@ -29,7 +32,7 @@
       <button data-action="import" role="menuitem">导入存档</button>
       <button data-action="export" role="menuitem">导出存档</button>
     </div>
-    <button data-action="quit" role="menuitem">退出基米</button>
+    <button data-action="quit" role="menuitem">退出小小同桌</button>
   </div>
   <span id="error" role="status" hidden></span>
 </main>

@@ -1,13 +1,16 @@
 use crate::surface::Surface;
 use serde::{Deserialize, Serialize};
 use std::{fs, sync::Mutex};
-use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
+use tauri::{AppHandle, Manager, WebviewWindow};
 
 #[derive(Deserialize, Serialize)]
 #[serde(default)]
 pub struct Preferences {
     pub top: bool,
     monitor: Option<String>,
+    // 自主换屏只在本次运行有效，重启仍回到用户手动选择的屏幕。
+    #[serde(skip)]
+    visiting: Option<String>,
 }
 
 impl Default for Preferences {
@@ -15,6 +18,7 @@ impl Default for Preferences {
         Self {
             top: true,
             monitor: None,
+            visiting: None,
         }
     }
 }
@@ -41,12 +45,21 @@ pub type Settings = Mutex<Preferences>;
 
 // 工作区不含任务栏，统一使用物理坐标。拔掉副屏时暂回主屏。
 pub fn fit(app: &AppHandle, pet: &WebviewWindow, cycle: bool) -> tauri::Result<()> {
+    place(app, pet, cycle, false)
+}
+pub fn wander(app: &AppHandle, pet: &WebviewWindow) -> tauri::Result<()> {
+    place(app, pet, true, true)
+}
+fn place(app: &AppHandle, pet: &WebviewWindow, cycle: bool, automatic: bool) -> tauri::Result<()> {
     let monitors = app.available_monitors()?;
     if monitors.is_empty() {
         return Ok(());
     }
     let state = app.state::<Settings>();
-    let name = state.lock().unwrap().monitor.clone();
+    let name = {
+        let s = state.lock().unwrap();
+        s.visiting.as_ref().or(s.monitor.as_ref()).cloned()
+    };
     let primary = app.primary_monitor()?;
     let selected = monitors
         .iter()
@@ -60,8 +73,13 @@ pub fn fit(app: &AppHandle, pet: &WebviewWindow, cycle: bool) -> tauri::Result<(
     let monitor = &monitors[(selected + usize::from(cycle)) % monitors.len()];
     if cycle {
         let mut settings = state.lock().unwrap();
-        settings.monitor = monitor.name().cloned();
-        settings.save(app);
+        if automatic {
+            settings.visiting = monitor.name().cloned();
+        } else {
+            settings.visiting = None;
+            settings.monitor = monitor.name().cloned();
+            settings.save(app);
+        }
     }
     let area = monitor.work_area();
     if pet.inner_position()? != area.position {
@@ -70,21 +88,14 @@ pub fn fit(app: &AppHandle, pet: &WebviewWindow, cycle: bool) -> tauri::Result<(
     if pet.inner_size()? != area.size {
         pet.set_size(area.size)?;
     }
-    app.state::<Surface>().lock().unwrap().origin = area.position;
-    if cycle {
-        if let Some(shop) = app.get_webview_window("shop") {
-            center(pet, &shop)?;
-        }
+    {
+        let state = app.state::<Surface>();
+        let mut frame = state.lock().unwrap();
+        frame.origin = area.position;
+        let p = monitor.position();
+        let size = monitor.size();
+        frame.monitor = [p.x, p.y, p.x + size.width as i32, p.y + size.height as i32];
+        frame.screens = monitors.len();
     }
     Ok(())
-}
-
-pub fn center(pet: &WebviewWindow, shop: &WebviewWindow) -> tauri::Result<()> {
-    let p = pet.inner_position()?;
-    let size = pet.inner_size()?;
-    let w = shop.outer_size()?;
-    shop.set_position(PhysicalPosition::new(
-        p.x + (size.width.saturating_sub(w.width) / 2) as i32,
-        p.y + (size.height.saturating_sub(w.height) / 3) as i32,
-    ))
 }

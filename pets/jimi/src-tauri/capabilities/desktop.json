@@ -1,6 +1,6 @@
 {
   "identifier": "desktop",
-  "windows": ["pet", "shop", "tray"],
+  "windows": ["pet", "tray"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",

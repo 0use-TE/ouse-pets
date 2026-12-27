@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "identifier": "net.0use.jimi.pet",
-  "productName": "基米桌宠",
-  "version": "1.0.1",
+  "productName": "小小同桌",
+  "version": "1.0.0",
   "build": {
     "beforeDevCommand": "node tools/build.mjs windows",
     "beforeBuildCommand": "node tools/build.mjs windows",
@@ -12,7 +12,7 @@
     "windows": [
       {
         "label": "pet",
-        "title": "基米桌宠",
+        "title": "小小同桌 · 基米和扣嘚",
         "url": "index.html",
         "transparent": true,
         "decorations": false,
@@ -27,7 +27,7 @@
       },
       {
         "label": "tray",
-        "title": "基米菜单",
+        "title": "小小同桌菜单",
         "url": "tray.html",
         "width": 232,
         "height": 380,
@@ -51,7 +51,7 @@
     "active": true,
     "targets": ["nsis"],
     "publisher": "0use-TE",
-    "shortDescription": "会陪你玩、吃饭、打盹的像素猫",
+    "shortDescription": "基米和扣嘚的像素双宠桌面",
     "resources": {
       "../build/windows/CREDITS.txt": "CREDITS.txt",
       "../windows/README.md": "Windows使用说明.md"

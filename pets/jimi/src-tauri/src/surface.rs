@@ -21,6 +21,12 @@ pub struct Frame {
     pub visible: bool,
     pub pass: bool,
     pub origin: PhysicalPosition<i32>,
+    pub monitor: Region,
+    pub screens: usize,
+    pub quiet: bool,
+    pub options: crate::scenery::Options,
+    pub refresh: bool,
+    pub last_view: Option<crate::scenery::View>,
     regions: Vec<Region>,
     dragging: bool,
     playing: bool,
@@ -31,12 +37,13 @@ impl Frame {
     fn active(&self) -> bool {
         self.visible
             && !self.pass
+            && !self.quiet
             && self
                 .updated
                 .is_some_and(|t| t.elapsed() < Duration::from_millis(1500))
     }
 
-    fn hit(&self, x: i32, y: i32, held: bool) -> bool {
+    pub(crate) fn hit(&self, x: i32, y: i32, held: bool) -> bool {
         self.active()
             && ((self.dragging && held)
                 || self
@@ -91,12 +98,19 @@ pub fn run(app: AppHandle, pet: WebviewWindow) {
         let mut last = None;
         let mut sent = Instant::now();
         let mut resized = sent;
+        let mut sampled = sent;
         loop {
             if resized.elapsed() > Duration::from_secs(3) {
                 let _ = super::fit(&app, &pet, false);
                 resized = Instant::now();
             }
-            let (active, hit, position, playing) = {
+            if sampled.elapsed() >= Duration::from_millis(320) {
+                if let Some(view) = crate::scenery::sample(&state) {
+                    let _ = app.emit_to("pet", "desk-surface", view);
+                }
+                sampled = Instant::now();
+            }
+            let (active, hit, position, playing, avoid) = {
                 let frame = state.lock().unwrap();
                 let active = frame.active();
                 let xy = if cfg!(feature = "smoke") || !active {
@@ -112,12 +126,18 @@ pub fn run(app: AppHandle, pet: WebviewWindow) {
                 };
                 let held = frame.dragging && unsafe { GetAsyncKeyState(VK_LBUTTON as i32) } < 0;
                 let hit = xy.is_some_and(|[x, y]| frame.hit(x, y, held));
-                (active, hit, xy, frame.playing)
+                (active, hit, xy, frame.playing, frame.options.avoid)
             };
             if interactive != hit && pet.set_ignore_cursor_events(!hit).is_ok() {
                 interactive = hit;
             }
-            let period = Duration::from_millis(if playing { 28 } else { 300 });
+            let period = Duration::from_millis(if playing {
+                28
+            } else if avoid {
+                80
+            } else {
+                300
+            });
             if let Some(xy) = position {
                 if last != position && sent.elapsed() >= period {
                     let _ = app.emit_to("pet", "jimi-cursor", xy);
@@ -149,6 +169,9 @@ mod tests {
         f.dragging = true;
         assert!(f.hit(50, 40, true));
         assert!(!f.hit(50, 40, false));
+        f.quiet = true;
+        assert!(!f.hit(0, 30, true));
+        f.quiet = false;
         f.pass = true;
         assert!(!f.hit(0, 30, true));
         f.pass = false;

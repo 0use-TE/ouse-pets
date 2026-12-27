@@ -33,7 +33,7 @@ fn pet_action(app: &AppHandle, id: &str) {
         return;
     };
     let _ = show_pet(app);
-    if id == "menu" {
+    if matches!(id, "menu" | "buddy" | "book") {
         app.state::<Surface>().lock().unwrap().pass = false;
         if !cfg!(feature = "smoke") {
             let _ = pet.set_focus();
@@ -46,7 +46,8 @@ fn pet_action(app: &AppHandle, id: &str) {
 #[serde(rename_all = "snake_case")]
 pub enum Action {
     Menu,
-    Shop,
+    Buddy,
+    Book,
     Recall,
     Toggle,
     Screen,
@@ -88,10 +89,8 @@ pub fn popup_action(
     match action {
         Action::Top => {
             let on = !app.state::<Settings>().lock().unwrap().top;
-            for name in ["pet", "shop"] {
-                if let Some(win) = app.get_webview_window(name) {
-                    win.set_always_on_top(on).map_err(|_| "无法更改置顶")?;
-                }
+            if let Some(win) = app.get_webview_window("pet") {
+                win.set_always_on_top(on).map_err(|_| "无法更改置顶")?;
             }
             let state = app.state::<Settings>();
             let mut prefs = state.lock().unwrap();
@@ -125,7 +124,7 @@ pub fn popup_action(
                     if visible {
                         hide_pet(app);
                     } else {
-                        let _ = show_pet(&app);
+                        pet_action(&app, "show-all");
                     }
                 }
                 Action::Screen => {
@@ -135,7 +134,8 @@ pub fn popup_action(
                     }
                 }
                 Action::Menu => pet_action(&app, "menu"),
-                Action::Shop => pet_action(&app, "shop"),
+                Action::Buddy => pet_action(&app, "buddy"),
+                Action::Book => pet_action(&app, "book"),
                 Action::Recall => pet_action(&app, "recall"),
                 Action::Export => pet_action(&app, "export"),
                 Action::Import => pet_action(&app, "import"),
@@ -160,7 +160,7 @@ pub fn on_event(icon: &tauri::tray::TrayIcon<tauri::Wry>, event: TrayIconEvent) 
             MouseButton::Left => {
                 popup::dismiss(app, false);
                 let pass = app.state::<Surface>().lock().unwrap().pass;
-                pet_action(app, if pass { "shop" } else { "menu" });
+                pet_action(app, if pass { "book" } else { "menu" });
             }
             MouseButton::Right => {
                 let _ = app.emit_to("pet", "jimi-command", "dismiss");
@@ -174,7 +174,7 @@ pub fn on_event(icon: &tauri::tray::TrayIcon<tauri::Wry>, event: TrayIconEvent) 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     TrayIconBuilder::with_id("jimi")
         .icon(app.default_window_icon().unwrap().clone())
-        .tooltip("基米桌宠 · 左键打开菜单，右键设置")
+        .tooltip("小小同桌 · 左键基米，右键管理基米和扣嘚")
         .show_menu_on_left_click(false)
         .show_menu_on_right_click(false)
         .on_tray_icon_event(on_event)

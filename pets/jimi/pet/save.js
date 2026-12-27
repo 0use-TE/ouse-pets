@@ -26,6 +26,7 @@ window.createPetSave = (prefix, name, shared = false) => {
       if (s.own?.[k] === 1 || s.own?.[k] === true) care.own[k] = 1;
       if (care.own[k] && home?.on?.[k] === true) room.on[k] = true;
       if (home?.at?.[k] != null) room.at[k] = number(home.at[k], 1);
+      if (shared && home?.up?.[k] != null) (room.up ??= {})[k] = number(home.up[k], 1);
     }
     return {format: prefix + '-pet', version: 1, care, home: room,
       spot: spot ? { x: number(spot.x, 1), up: number(spot.up, 1e5) } : null,

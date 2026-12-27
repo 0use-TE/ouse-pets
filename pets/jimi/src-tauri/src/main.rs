@@ -2,6 +2,7 @@
 
 mod display;
 mod popup;
+mod scenery;
 #[cfg(feature = "smoke")]
 mod smoke;
 mod surface;
@@ -10,9 +11,7 @@ mod tray;
 
 use display::{fit, Preferences, Settings};
 use surface::Surface;
-use tauri::{
-    AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
-};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 fn show_pet(app: &AppHandle) -> tauri::Result<()> {
@@ -37,6 +36,19 @@ fn pet_ready(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn focus_book(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    if window.label() != "pet" {
+        return Err("窗口错误".into());
+    }
+    app.state::<Surface>().lock().unwrap().pass = false;
+    show_pet(&app).map_err(|e| e.to_string())?;
+    if !cfg!(feature = "smoke") {
+        window.set_focus().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn hide_pet(app: AppHandle) {
     if let Some(pet) = app.get_webview_window("pet") {
         {
@@ -48,7 +60,6 @@ fn hide_pet(app: AppHandle) {
         let _ = pet.set_ignore_cursor_events(true);
         let _ = pet.hide();
     }
-    let _ = close_shop(app);
 }
 
 #[tauri::command]
@@ -57,64 +68,10 @@ fn startup_error(app: AppHandle) {
     if !cfg!(feature = "smoke") {
         let exit = app.clone();
         app.dialog()
-            .message("基米加载失败，请重新启动。")
+            .message("小小同桌加载失败，请重新启动。")
             .kind(MessageDialogKind::Error)
             .show(move |_| exit.exit(1));
     }
-}
-
-#[tauri::command]
-async fn open_shop(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
-    if window.label() != "pet" {
-        return Err("窗口错误".into());
-    }
-    if let Some(shop) = app.get_webview_window("shop") {
-        if !cfg!(feature = "smoke") {
-            shop.unminimize().map_err(|e| e.to_string())?;
-            shop.set_focus().map_err(|e| e.to_string())?;
-        }
-        return Ok(());
-    }
-    let top = app.state::<Settings>().lock().unwrap().top;
-    // 等小铺收到第一份快照再显示，不创建第二份养成状态。
-    WebviewWindowBuilder::new(&app, "shop", WebviewUrl::App("shop.html".into()))
-        .title("基米小铺")
-        .inner_size(568., 332.)
-        .decorations(false)
-        .shadow(false)
-        .resizable(false)
-        .maximizable(false)
-        .visible(false)
-        .always_on_top(top)
-        .disable_drag_drop_handler()
-        .owner(&window)
-        .map_err(|e| e.to_string())?
-        .build()
-        .map_err(|e| e.to_string())?;
-    Ok(())
-}
-
-#[tauri::command]
-fn shop_ready(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
-    if window.label() != "shop" {
-        return Err("窗口错误".into());
-    }
-    if let Some(pet) = app.get_webview_window("pet") {
-        display::center(&pet, &window).map_err(|e| e.to_string())?;
-    }
-    if !cfg!(feature = "smoke") {
-        window.show().map_err(|e| e.to_string())?;
-        window.set_focus().map_err(|e| e.to_string())?;
-    }
-    Ok(())
-}
-
-#[tauri::command]
-fn close_shop(app: AppHandle) -> Result<(), String> {
-    if let Some(shop) = app.get_webview_window("shop") {
-        shop.destroy().map_err(|e| e.to_string())?;
-    }
-    Ok(())
 }
 
 fn main() {
@@ -135,12 +92,12 @@ fn main() {
         .manage(popup::State::default())
         .invoke_handler(tauri::generate_handler![
             pet_ready,
+            focus_book,
             hide_pet,
-            open_shop,
-            close_shop,
-            shop_ready,
             startup_error,
             surface::update_regions,
+            scenery::activity_preferences,
+            scenery::wander_screen,
             popup::popup_ready,
             popup::popup_layout,
             tray::popup_action,
@@ -172,12 +129,9 @@ fn main() {
                 api.prevent_close();
                 popup::dismiss(win.app_handle(), false);
             }
-            ("shop", WindowEvent::Destroyed) => {
-                let _ = win.emit_to("pet", "jimi-closed", ());
-            }
             _ => {}
         });
     #[cfg(feature = "smoke")]
     let builder = builder.on_page_load(smoke::on_load);
-    builder.run(context).expect("基米桌宠启动失败");
+    builder.run(context).expect("小小同桌启动失败");
 }

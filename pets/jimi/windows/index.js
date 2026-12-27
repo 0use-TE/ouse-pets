@@ -2,39 +2,34 @@ import {invoke} from '@tauri-apps/api/core';
 import {listen, emitTo} from '@tauri-apps/api/event';
 import {hitTest} from './hit.js';
 
-let shop = false, page = 'food', transferring = false;
-const send = (name, data) => emitTo('shop', name, data);
+let transferring = false;
 const receive = (name, fn) => listen(name, e => fn(e.payload), {target:'pet'});
 const native = {
-  async openShop(view) {
-    page = view;
-    try {
-      if (shop) await send('jimi-state', {...app.snapshot(), page});
-      await invoke('open_shop');
-    } catch { app.jimi.say('小铺打开失败'); }
+  preferences({fullscreen,edges,avoid,travel}) {
+    return invoke('activity_preferences',{fullscreen,edges,avoid,travel});
   },
-  hideShop() { shop = false; return invoke('close_shop'); },
-  sync() { if (shop) send('jimi-state', app.snapshot()); },
+  nextScreen:() => invoke('wander_screen'),
+  focusBook:() => invoke('focus_book'),
 };
-const app = window.startJimiDesktop({
-  floating:true, native, position:.77,
-  extraMenu: () => ['-', {name:'收起到托盘', run:() => invoke('hide_pet')}],
-});
+const world = window.startDesk(native);
+const app = world.desk;
 
 async function transfer(action) {
   if (transferring) return;
   transferring = true;
   try {
     if (action === 'export') {
-      if (await invoke('export_save', {data:window.JimiSave.dump()})) app.jimi.say('已导出');
+      if (await invoke('export_save', {data:world.deskSave.dump()})) world.notice('双宠存档已导出');
       return;
     }
     const file = await invoke('read_save');
     if (!file) return;
-    const data = window.JimiSave.parse(file);
-    if (!await invoke('confirm_import', {fish:data.care.fish})) return;
-    if (shop) await native.hideShop();
-    window.JimiSave.restore(data);
+    const format = JSON.parse(file.replace(/^\uFEFF/,'')).format;
+    const save = format === 'jimi-pet' ? window.JimiSave :
+      format === 'koude-pet' ? world.companion.save : world.deskSave;
+    const data = save.parse(file);
+    if (!await invoke('confirm_import', {fish:data.coins ?? world.wallet.total, format})) return;
+    save.restore(data);
     location.reload();
   } catch { await invoke('transfer_error', {saving:action === 'export'}); }
   finally { transferring = false; }
@@ -42,34 +37,42 @@ async function transfer(action) {
 
 function command(action) {
   app.closeMenu();
+  if (action === 'menu' || action === 'buddy' || action === 'recall' || action === 'show-all') {
+    if (action !== 'buddy') world.setHidden('tray',false);
+    if (action !== 'menu') world.setHidden('buddy',false);
+  }
   if (action === 'menu') app.petMenu();
-  if (action === 'shop') app.openShop();
-  if (action === 'recall') app.away ? app.recall() : app.jimi.do('come', innerWidth / 2);
+  if (action === 'buddy') world.buddyMenu();
+  if (action === 'book') world.book.open();
+  if (action === 'recall' || action === 'menu' || action === 'buddy') world.book.close(false);
+  if (action === 'recall') {
+    if (app.away) app.recall();
+    else app.jimi.do('come', innerWidth * .36);
+    world.companion.recall();
+  }
   if (action === 'import' || action === 'export') transfer(action);
 }
 
 async function boot() {
   await Promise.all([
     receive('jimi-command', command),
+    receive('desk-surface', data => {
+      const d=devicePixelRatio;
+      document.body.classList.toggle('quiet-desktop',data.quiet);
+      world.living.surface({...data, edges:data.edges.map(([left,right,top])=>({left:left/d,right:right/d,y:top/d}))});
+    }),
+    receive('balance-request', () => emitTo('tray', 'balance', world.wallet.display)),
     receive('jimi-cursor', ([x,y]) => {
       // 只在本窗口内更新逗猫棒和视线，不产生系统鼠标输入。
       window.dispatchEvent(new PointerEvent('pointermove', {
         clientX:x/devicePixelRatio, clientY:y/devicePixelRatio,
       }));
     }),
-    receive('jimi-request', ({type,key}) => {
-      if (type === 'ready') {
-        shop = true;
-        return send('jimi-state', {...app.snapshot(), page});
-      }
-      if (!shop) return;
-      const report = app.request(type,key);
-      if (shop) send('jimi-state', {...app.snapshot(), report});
-    }),
-    receive('jimi-closed', () => { shop = false; }),
   ]);
+  world.wallet.subscribe(n => emitTo('tray', 'balance', n));
   addEventListener('contextmenu', e => e.preventDefault());
-  hitTest(app, payload => invoke('update_regions', payload));
+  hitTest(world, payload => invoke('update_regions', payload));
+  await native.preferences(world.life.prefs);
   await invoke('pet_ready');
 }
 

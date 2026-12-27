@@ -22,7 +22,7 @@
     };
   }
 
-  window.createJimi = function ({ base = '', host: makeHost = webHost, sprites = window.JIMI_SPRITES, napAfter = 60, ground = 0, size = .6, readPixels = false, whim, onEvent = () => {}, onMenu, spot, ledges = () => [], idea, bed, napFor } = {}) {
+  window.createJimi = function ({ base = '', host: makeHost = webHost, sprites = window.JIMI_SPRITES, napAfter = 60, ground = 0, size = .6, readPixels = false, roamHeight, roamLimit, roamTarget, whim, onEvent = () => {}, onMenu, spot, ledges = () => [], idea, bed, napFor } = {}) {
     const { w: W, h: H, cols, anims, faces, fish, toy } = sprites, faceAt = Object.fromEntries(faces.list.map((f, i) => [f.key, i]));
     const el = document.createElement('div'), cv = document.createElement('canvas'), out = cv.getContext('2d', {willReadFrequently: readPixels});
     const raw = document.createElement('canvas'), cx = raw.getContext('2d'); // 先按原大小画好，再整张缩放
@@ -57,8 +57,9 @@
     let gone = null, after = null;            // 出门：going 正往外跑，away 不在，back 正跑回来；after 是回来以后的表情
 
     let perch = Math.max(0, spot?.up || 0);   // 被放在离地多高的地方，0 就是站在最下面
+    let rise = 0, targetRise = 0;             // 自己走到的高度不会被存成手动悬浮
     const bottom = () => host.size().h - FOOT * scale;
-    const floor = () => Math.max(Math.min(bottom(), -30 * scale), bottom() - perch);
+    const floor = () => Math.max(Math.min(bottom(), -30 * scale), bottom() - perch - rise);
     // 每次抓起换一段循环；前四帧从站姿垂下，后四帧负责收腿落地。
     const liftSheet = anims.held, transitions = liftSheet.extra.length, enter = transitions / 2;
     const moves = liftSheet.actions.map(a => ({ ...a, duration: a.times.reduce((sum, ms) => sum + ms, 0) }));
@@ -115,6 +116,7 @@
       const feet = y + (FOOT + extension()) * scale, mid = x + W * scale / 2, near = 34 * scale, low = host.size().h;
       const edge = ledges().filter(l => mid > l.left && mid < l.right && l.y - feet > -2 * near && l.y - feet < 3 * near && l.y > (FOOT - 40) * scale).sort((a, b) => Math.abs(a.y - feet) - Math.abs(b.y - feet))[0];
       perch = low - feet < near ? 0 : low - (edge ? edge.y : feet);
+      rise = targetRise = 0;
       // 快速松手从相应的半空姿势收腿，不先切到完全悬空或跳跃的帧。
       const first = frame < enter ? transitions - 1 - frame : grab.move.key === 'classic' ? enter + 1 : enter;
       // 踩空气或抱爪时沿最近的半圈收腿，至多用 96 毫秒。
@@ -152,6 +154,8 @@
       cv.style.left = -Math.round(padX * cell) / d + 'px'; cv.style.top = -Math.round(padT * cell) / d + 'px'; cv.style.width = cv.width / d + 'px'; cv.style.height = cv.height / d + 'px';
       el.style.width = W * scale + 'px'; el.style.height = H * scale + 'px';
       if (!gone) { x = clampX(at * maxX()); target = clampX(target); } else if (gone === 'back') target = clampX(target);
+      const high = roamLimit ? roamLimit(host.size().h,H*scale) : Math.max(0,Math.min(bottom(), host.size().h * .28));
+      rise = Math.min(rise,high); targetRise = Math.min(targetRise,high);
       if (!drag && act !== 'fall') y = floor();
       layout();
     }
@@ -165,7 +169,11 @@
       host.place(x, y);
     }
     function face(d) { if (d !== dir) { dir = d; layout(); } }
-    function start(name, from = 0) { act = name; frame = from; clock = 0; }
+    function start(name, from = 0) {
+      // 松手后还有一小段收腿动作，等落稳再恢复图层。
+      el.toggleAttribute('data-carried', name === 'held' || (name === 'fall' && !!landing));
+      act = name; frame = from; clock = 0;
+    }
     function idle(n = 1) {
       start('idle'); loops = n; if (landed && !drag) { const f = landed; landed = null; if (f() !== false) return; }
       if (wild && !hold && !drag) { wild = false; if (!perch && !stay && !home) return dash(4); } if (play && !drag) chase(); else if (hunt?.list.length && !drag) pursue(); else if (home && !hunt && !hold && !drag) goHome();
@@ -174,9 +182,15 @@
     function walk() {
       const room = maxX(); if (room < 40) return idle();
       do target = clampX(x + rand(-420, 420) * scale); while (Math.abs(target - x) < Math.min(120 * scale, room / 3));
-      go('walk');
+      const height = !perch && roamHeight ? roamHeight(rise, Math.abs(target-x), host.size().h, H*scale) : rise;
+      if (!perch && roamTarget) target=clampX(roamTarget(target+W*scale/2,height)-W*scale/2);
+      go('walk', 0, height);
     }
-    function go(how, from = 0) { face(target > x ? 1 : -1); start(how, from); }
+    function go(how, from = 0, height = rise) {
+      targetRise = height;
+      if (target !== x) face(target > x ? 1 : -1);
+      start(how, from);
+    }
     function dash(n = 2 + Math.floor(Math.random() * 3)) { // 突然疯跑几个来回
       const room = maxX(); if (room < 40) return idle();
       // 自由跑才按整圈选折返点，避免四脚腾空时突然翻面。抢鱼、追逐仍然直奔目标。
@@ -188,7 +202,11 @@
     }
     // ---- 抓老鼠 ----
     function goHome() {                       // 跑回原来的位置，原来在高处就再跳上去
-      target = clampX(home.x); const far = Math.abs(target - x); if (far >= 2) return go(home.how || (far > 90 * scale ? 'run' : 'walk'));
+      target = clampX(home.x);
+      const height = Math.min(Math.max(0,bottom()),home.rise || 0);
+      const far = Math.hypot(target - x, rise-height);
+      if (far >= 2) return go(home.how || (far > 90 * scale ? 'run' : 'walk'), 0, height);
+      rise = targetRise = height; y = floor(); host.place(x,y);
       const h = home, up = h.perch ?? perch; home = null; x = target; landed = h.then || null; if (h.dir) face(h.dir); if (Math.abs(up - perch) < 1) return idle();
       const down = up < perch; perch = up; vy = down ? 0 : -Math.sqrt(6000 * (Math.max(0, y - floor()) + 24 * scale)); start('fall');
     }
@@ -218,9 +236,12 @@
       gone = 'going'; home = landed = null; laps = 0; called = false; seen(true); target = outside(x > maxX() / 2); go('pounce'); return true;
     }
     function hide() { gone = 'away'; bubble(); seen(false); start('idle'); }
-    function back(steps) {
+    function back(steps, from) {
       if (gone !== 'away' && gone !== 'going') return false;
-      if (gone === 'away') { const right = Math.random() < .5; x = outside(right); target = maxX() * (right ? rand(.6, .8) : rand(.2, .4)); } else target = clampX(x);
+      if (Number.isFinite(from)) {
+        if (gone === 'away') x = outside(from>.5);
+        target = clampX(maxX()*from);
+      } else if (gone === 'away') { const right = Math.random() < .5; x = outside(right); target = maxX() * (right ? rand(.6, .8) : rand(.2, .4)); } else target = clampX(x);
       gone = 'back'; after = steps; y = floor(); touched = now; seen(true); host.place(x, y); go('run'); return true;
     }
 
@@ -256,33 +277,47 @@
     const mouth = d => (d > 0 ? 180 : W - 180) * scale;
     function come(at) {                       // 叫它过来
       if (drag || act === 'fall' || food || play) return false;
-      const to = clampX(at - W * scale / 2), far = Math.abs(to - x); touched = now; laps = 0;
-      if (far < 8) emote(['happy', 1300]); else { target = to; called = true; go(far > 90 * scale ? 'run' : 'walk'); }
+      const to = clampX(at - W * scale / 2), far = Math.hypot(to - x, rise); touched = now; laps = 0;
+      if (far < 8) emote(['happy', 1300]); else { target = to; called = true; go(far > 90 * scale ? 'run' : 'walk', 0, 0); }
       return true;
     }
     function goEat() {                        // 走到鱼跟前
       const reach = d => food.x - mouth(d), ok = d => reach(d) >= 0 && reach(d) <= maxX();
       let d = food.x > x + W * scale / 2 ? 1 : -1; if (!ok(d) && ok(-d)) d = -d;
-      food.dir = d; target = clampX(reach(d)); if (Math.abs(target - x) < 1) return eat();
-      go(Math.abs(target - x) > 60 * scale ? 'pounce' : 'walk');
+      food.dir = d; target = clampX(reach(d));
+      const high = food.height == null ? rise : Math.min(food.height,Math.max(0,bottom()));
+      const distance = Math.hypot(target-x,high-rise);
+      if (distance < 1) return eat();
+      go(distance > 60 * scale ? 'pounce' : 'walk',0,high);
+    }
+    function descend(then) {
+      if (!rise || perch || home || drag || food || play || hunt || gone || act === 'fall') return false;
+      rise = targetRise = vy = 0;
+      landed = then;
+      start('fall');
+      return true;
     }
     function eat() {
+      if (food.height > 0) landed = () => descend();
       const f = food.item; face(food.dir); food.el.remove(); food = null; touched = now; wild = !!f?.wild;
       onEvent('eat', f); emote(...(f?.steps || [['fish', 1400], ['chew', 2200], ['lick', 700], ['happy', 1300]]));
     }
     let wild = false;                         // 吃了猫薄荷，等表情做完就疯跑
-    function feed(at, item) {                 // 从上面掉一条小鱼干，或者 item 这样吃的：{ src, w, h, steps }，一格 2 像素
+    function feed(at, item, height) {                 // 从上面掉一条小鱼干，或者 item 这样吃的：{ src, w, h, steps }，一格 2 像素
       laps = 0; called = false;
       const c = document.createElement('img'), w = item ? item.w * 2 : fish.w * scale, all = host.size().w; c.src = item ? item.src : img.fish.src; c.alt = '';
       c.style.cssText = `position:fixed;left:0;top:0;width:${w}px;image-rendering:${soft && !item ? 'auto' : 'pixelated'};pointer-events:none;z-index:2147482999;`; document.body.append(c);
       let fx = at === undefined ? 0 : Math.min(all - w, Math.max(w, at));
       const me = x + W * scale / 2, far = 700 * scale; // 随便掉的时候别太远，也别砸在头上
       if (at === undefined) do fx = rand(Math.max(w, me - far), Math.min(all - w, me + far)); while (all > 700 && Math.abs(fx - me) < 200 * scale);
-      food = { el: c, item, w, h: item ? item.h * 2 : fish.h * scale, x: fx, y: -40, v: 0, down: false }; touched = now; return true;
+      // 双拼饭碗有固定高度。直接投食时仍在基米当前的高度落下。
+      if (height != null && perch) { rise += perch; perch = 0; }
+      food = { el: c, item, height, w, h: item ? item.h * 2 : fish.h * scale, x: fx, y: -40, v: 0, down: false }; touched = now; return true;
     }
     function dropFood(dt) {
       if (!food || food.down) return;
-      const ground = floor() + (FOOT - (food.item ? 0 : 3)) * scale - food.h; food.v += 1800 * dt / 1000; food.y += food.v * dt / 1000;
+      const level = food.height == null ? floor() : Math.max(0,bottom()-food.height);
+      const ground = level + (FOOT - (food.item ? 0 : 3)) * scale - food.h; food.v += 1800 * dt / 1000; food.y += food.v * dt / 1000;
       food.y = Math.min(food.y, ground); food.down = food.y === ground;
       food.el.style.transform = `translate(${Math.round(food.x - food.w / 2)}px, ${Math.round(food.y)}px)`;
       if (food.down && /^(idle|walk|run|pounce|calm|butterfly|doze)$/.test(act)) goEat(); // 可能当场就吃掉，所以放最后
@@ -333,9 +368,17 @@
       else { if (act === 'doze') touched = now; idle(); }
     }
     function step(s) {                        // 往目标挪一步，到了返回 true
-      const left = target - x;
-      if (Math.abs(left) <= s + .01) { x = target; host.place(x, y); arrive(); return true; }
-      x += Math.sign(left) * s; host.place(x, y);
+      const dx = target - x, dy = targetRise - rise, left = Math.hypot(dx,dy);
+      const done = left <= s + .01;
+      x = done ? target : x + s * dx / left;
+      rise = done ? targetRise : rise + s * dy / left;
+      y = floor();
+      if (home?.leap && !done) {
+        const t = 1 - Math.min(1, (left-s)/home.leap);
+        y -= Math.min(64*scale, Math.max(0,y)) * 4*t*(1-t);
+      }
+      host.place(x, y);
+      if (done) { arrive(); return true; }
     }
     function advance() {
       frame++;
@@ -356,7 +399,7 @@
       const suspended = act === 'held' ? drag : act === 'fall' ? landing : null;
       const airborne = act === 'fall' && !landing;
       const name = suspended ? 'held' : airborne ? 'hop' : act, f = airborne ? AIR : frame;
-      const k = act === 'calm' ? show[0][0] : '', shade = perch > 0 && !suspended && !airborne && act !== 'hop';
+      const k = act === 'calm' ? show[0][0] : '', shade = (perch > 0 || rise > 0) && !suspended && !airborne && act !== 'hop';
       const angle = suspended ? Math.round(suspended.angle) : 0;
       const key = name + f + dir + k + shade + (angle ? '/' + [angle, suspended.grip.x, suspended.grip.y] : '');
       if (key === drawn || !img[name].complete || !img.faces.complete) return;
@@ -393,7 +436,7 @@
     }
 
     function poke() {                         // 点一下：睡着就叫醒，平时蹦一下，连点五下炸毛
-      if (hunt || drag?.moved || act === 'fall') return;
+      if (gone || hunt || drag?.moved || act === 'fall') return;
       touched = now; clicks = clicks.filter(t => now - t < 2500); clicks.push(now);
       if (act === 'doze') { clicks = []; if (frame < WAKE) start('doze', WAKE); }
       else if (clicks.length >= 5) { clicks = []; start('arch'); onEvent('angry'); }
@@ -447,10 +490,10 @@
 
     return {
       el,
-      do(name, at, item) {                          // walk / run / hop / butterfly / doze / arch / idle / feed / pat / tease / come
+      do(name, at, item, height) {                          // walk / run / hop / butterfly / doze / arch / idle / feed / pat / tease / come
         if (name === 'held' || hunt || gone || drag || act === 'fall' || food || play) return false;
         if (/^(come|walk|run|doze|feed|tease)$/.test(name)) home = landed = null;
-        if (name === 'feed') return feed(at, item);
+        if (name === 'feed') return feed(at, item, height);
         if (name === 'come') return come(at);
         if (name === 'tease') return tease();
         touched = now; if (name === 'pat') return pat();
@@ -458,13 +501,14 @@
         else if (name === 'idle') idle(); else if (anims[name]) start(name);
       },
       hunt: {
-        start(caught) { if (hunt || gone || drag || food || play || act === 'held' || act === 'fall') return false; laps = 0; called = false; hunt = { list: [], caught }; seen(true); touched = now; landed = null; if (!home || home.then) home = { x, perch, dir }; if (perch) { perch = 0; vy = 0; start('fall'); } else idle(); return true; },
+        start(caught) { if (hunt || gone || drag || food || play || act === 'held' || act === 'fall') return false; laps = 0; called = false; hunt = { list: [], caught }; seen(true); touched = now; landed = null; if (!home || home.then) home = { x, perch, dir }; if (perch || rise) { perch = rise = targetRise = 0; vy = 0; start('fall'); } else idle(); return true; },
         prey(m) { if (!hunt) return; hunt.list.push(m); if (/^(idle|calm)$/.test(act)) pursue(); },
         end() { hunt = null; seen(true); touched = now; if (act === 'pounce') idle(); },
         mid: () => x + W * scale / 2,
       },
       visit(v) {                              // 去 v.x 那儿，到了做 v.then；how 是怎么去，perch 是多高
         if (hunt || gone || drag || food || play || act === 'held' || act === 'fall') return false;
+        if (v.rise && v.perch === 0 && perch) { rise = bottom() - floor(); perch = 0; }
         laps = 0; called = false; landed = null; home = v; touched = now; if (!hold) goHome(); return true;
       },
       cancelVisit(v) {
@@ -472,10 +516,11 @@
         if (home !== v) return;
         home = null;
         if (/^(walk|run|pounce)$/.test(act)) idle();
+        return true;
       },
       retarget(to) { if (!home) return; home.x = to; target = clampX(to); if (/^(walk|run|pounce)$/.test(act) && Math.abs(target - x) > 2) face(target > x ? 1 : -1); },
       set cushion(v) { if (v !== cushion) { cushion = v; drawn = ''; layout(); } },
-      after(f) { landed = f; }, nap() { nap(); return true; },
+      descend, after(f) { landed = f; }, nap() { nap(); return true; },
       wake() {
         // 结束专注时可能还在去窝的路上，或被菜单暂时叫停。
         if (home?.nap) { home = null; if (act === 'walk' || act === 'run') idle(); }
@@ -488,7 +533,7 @@
       set hold(v) { hold = v; if (v && !gone && (act === 'walk' || act === 'run' || act === 'pounce') && !food && !play) { laps = 0; idle(); } }, // 菜单开着时先站住
       get drawKey() { return drawn; },
       get spot() { return { x: maxX() ? x / maxX() : 0, up: perch }; },
-      get state() { return { act, pickup: drag?.move?.key ?? null, perch, gone, says: talkEnd ? talk.textContent : null, up, show: act === 'calm' ? show[0][0] : null, food: !!food, play: !!play, frame, x, y, dir, scale, floor: floor(), maxX: maxX() }; },
+      get state() { return { act, stay, visiting:!!home, pickup: drag?.move?.key ?? null, perch, rise, gone, says: talkEnd ? talk.textContent : null, up, show: act === 'calm' ? show[0][0] : null, food: !!food, play: !!play, frame, x, y, dir, scale, floor: floor(), maxX: maxX() }; },
     };
   };
 })();

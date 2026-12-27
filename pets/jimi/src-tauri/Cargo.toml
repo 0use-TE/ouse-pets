@@ -1,9 +1,9 @@
 [package]
 name = "jimi-pet"
-version = "1.0.1"
+version = "1.0.0"
 edition = "2021"
 authors = ["0use-TE"]
-description = "基米桌宠 · Windows 像素猫"
+description = "小小同桌 · 基米和扣嘚的 Windows 像素桌宠"
 publish = false
 
 [features]
@@ -21,6 +21,7 @@ tauri-plugin-autostart = "2"
 tauri-plugin-dialog = "2"
 windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
+  "Win32_Graphics_Dwm",
   "Win32_UI_WindowsAndMessaging",
   "Win32_UI_Input_KeyboardAndMouse",
 ] }

@@ -4,11 +4,7 @@ const $ = s => document.querySelector(s);
 const game=$('#game'), pet=$('#pet'), actor=$('#animal'), shadow=$('#shadow');
 const ctx=pet.getContext('2d'), atlas=new Image(), food=$('#food'), marker=$('#target');
 const buttons=[...document.querySelectorAll('[data-action]')];
-const frames={
-  idle:[53,17,405,310,433],pat:[522,17,406,311,433],eat:[990,15,404,312,433],
-  sniff:[96,367,302,299,352],flat:[518,412,401,256,445],sleep:[1011,394,378,274,396],
-  walk:[53,752,430,271,455],ball:[551,735,353,304,345],front:[1019,740,340,285,366]
-};
+const frames=window.koudeFrames;
 const labels={idle:'发呆中',front:'看着你',walk:'散步中',pat:'好开心',sniff:'闻一闻',flat:'趴平中',sleep:'睡着了',feed:'找吃的',eat:'好好吃',held:'抱抱中',roll:'打个滚'};
 let w,h,base,size,x,goal,dir=1,mode='idle',age=0,phase=0,drag=null,full=false;
 let stroll=null, napDuration=0;
@@ -18,28 +14,33 @@ const bound=n=>clamp(n,size*.54,w-size*.54);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 // perch 是用户放下时离任务栏的高度，缩小窗口时只限制显示位置。
 let perch=0,dropHeight=0,dropSpeed=0;
-const feetY=()=>Math.max(Math.min(base,size*.9),base-perch);
+let rise=0,goalRise=0;
+const feetY=()=>Math.max(Math.min(base,size*.9),base-perch-rise);
 const heldY=()=>clamp(drag.y+drag.grip,Math.min(base,size*.9),base);
 function restoreSpot(spot){
   if(Number.isFinite(spot?.x))x=goal=bound(w*spot.x);
   if(Number.isFinite(spot?.up))perch=Math.max(0,spot.up);
 }
 function descend(){
-  if(!perch)return;
+  if(!perch&&!rise)return;
   dropHeight+=base-feetY();
   dropSpeed=0;
-  perch=0;
+  perch=rise=goalRise=0;
 }
 function settle(){
   const feet=heldY(), near=size*34/213;
   let target=feet, distance=Infinity;
   if(base-feet<near)target=base;
-  else for(const win of document.querySelectorAll('.win:not([hidden])')){
-    const r=win.getBoundingClientRect(), dy=r.top-feet;
-    if(x<=r.left||x>=r.right||r.top<size*.9||r.top>=base||dy<=-2*near||dy>=3*near)continue;
-    if(Math.abs(dy)<distance){target=r.top;distance=Math.abs(dy)}
+  else for(const r of host?.ledges?.() || [...document.querySelectorAll('.win:not([hidden])')].map(win=>{
+    const {left,right,top:y}=win.getBoundingClientRect();
+    return {left,right,y};
+  })){
+    const dy=r.y-feet;
+    if(x<=r.left||x>=r.right||r.y<size*.9||r.y>=base||dy<=-2*near||dy>=3*near)continue;
+    if(Math.abs(dy)<distance){target=r.y;distance=Math.abs(dy)}
   }
   perch=base-target;
+  rise=goalRise=0;
   dropHeight=reduced.matches?0:Math.max(0,target-feet);
   dropSpeed=0;
   goal=x;
@@ -56,8 +57,11 @@ function resize(){
   const scale=Math.abs(step/density-1)<=.2 ? step/dpr : density/dpr;
   game.style.setProperty('--size',Math.round(213*scale/2)+'px');
   size=actor.getBoundingClientRect().width/1.2;
-  base=h-$('#bar').offsetHeight;
-  x=bound(ratio*w);goal=bound(dest*w);
+  base=h-($('#bar')?.offsetHeight ?? 0);
+  const high=host?.roamLimit?.(base,size) ?? Math.max(0,Math.min(base-size,base*.28));
+  rise=Math.min(rise,high);goalRise=Math.min(goalRise,high);
+  x=host?.traveling?.()?clamp(ratio*w,-size*.65,w+size*.65):bound(ratio*w);
+  goal=bound(dest*w);
 
   marker.style.left=goal+'px';
   positionFood();
@@ -111,23 +115,27 @@ function change(next,face){
   marker.hidden=true;food.hidden=!['feed','eat'].includes(next);
   $('#reaction').innerHTML=next==='sleep'?'<i class="zzz">z Z</i>':
     ['pat','eat','roll'].includes(next)?'<i>'+icon('heart')+'</i>':'';
-  if(next==='eat'||next==='pat'){reward();sfx()}
+  if(next==='eat'||next==='pat'&&!host?.social?.()){reward();sfx()}
   if(next==='roll')sfx(360,1120);
 }
-function go(to,kind='walk'){
+function go(to,kind='walk',height=rise){
+  goalRise=perch ? 0 : height;
   goal=bound(to);dir=goal>=x?1:-1;
   marker.style.left=goal+'px';positionFood();change(kind);
 }
 // 只有自己睡着才会定时醒来，手动睡觉、挨着睡和专注由原来的指令控制。
 function nap(){
   change('sleep');
-  napDuration=45+Math.random()*20;
+  napDuration=host?.napFor?.() ?? 45+Math.random()*20;
 }
 // 醒着时慢慢走一小段，停下后就地入睡。
-function strollTo(to){
-  go(to);
+function walkHeight(to){
+  return host?.roamHeight(rise,Math.abs(bound(to)-x),base,size) ?? 0;
+}
+function strollTo(to,height=walkHeight(to)){
+  go(to,'walk',height);
   const speed=size*(reduced.matches?.58:.7+Math.random()*.12);
-  stroll={speed:Math.max(speed,Math.abs(goal-x)/6)};
+  stroll={speed:Math.max(speed,Math.hypot(goal-x,goalRise-rise)/6)};
 }
 function wander(){
   const limits=host ? host.walkBounds(bound(0),bound(w)) : [bound(0),bound(w)];
@@ -138,7 +146,7 @@ function wander(){
   const gentle=reduced.matches;
   const min=Math.min(room,size*(gentle?1.5:2));
   const side=before<min ? 1 : ahead<min ? -1 : Math.random()<.6 ? dir : -dir;
-  const max=Math.min(side<0?before:ahead,size*(gentle?2.5:3.6));
+  const max=Math.min(side<0?before:ahead,size*(gentle?2.5:host?.night?.()?4.6:3.6));
   const distance=min+Math.random()*(max-min);
   strollTo(x+side*distance);
   return true;
@@ -151,7 +159,8 @@ function act(a,snack='apple'){
     const side=x>w/2?-1:1;
     go(x+side*Math.min(w*.19,size*1.25),'feed');
   }else if(a==='walk'){
-    go(x>w/2?w*.18:w*.82);
+    const to=x>w/2?w*.18:w*.82;
+    go(to,'walk',walkHeight(to));
   }else if(a===mode&&['sleep','flat'].includes(a))change('front');
   else change(a);
 }
@@ -165,23 +174,26 @@ function update(dt){
   const held=host?.update(dt);
   if(napDuration && age>=napDuration && !held)return change('idle');
   if(mode==='idle'&&age>=idle.duration){
-    if(!held && !perch && wander())return;
+    if(!held && !perch && (host?.idea?.() || wander()))return;
     return nap();
   }
   if(held)return;
   if(mode==='walk'||mode==='feed'){
-    const remaining=Math.abs(goal-x);
+    const dx=goal-x, dy=goalRise-rise, remaining=Math.hypot(dx,dy);
     let speed=(host?.speed() ?? 1)*Math.max(96,size)*(mode==='walk' ? 1.14 : 1.34);
     if(stroll){
       speed=stroll.speed*Math.min(1,.38+age*3,.38+remaining/size*2.5);
     }
     const travel=Math.min(remaining,dt*speed);
-    phase=(phase+travel/(size*stepLength)*2*Math.PI)%(2*Math.PI);
-    x+=travel*Math.sign(goal-x);
-    if(Math.abs(goal-x)<.1){
-      x=goal;
+    phase=(phase+travel/(size*strideSize())*2*Math.PI)%(2*Math.PI);
+    if(remaining-travel<.1){
+      x=goal;rise=goalRise;
+      if(host?.arrived?.())return;
       if(stroll)return nap();
       change(mode==='feed'?'eat':'front');
+    }else{
+      x+=dx*travel/remaining;
+      rise+=dy*travel/remaining;
     }
   }else if(mode==='pat'||mode==='eat'){
     if(age>1.7)change(full?'roll':'front');
@@ -210,9 +222,11 @@ function nextIdle(){
 // Coordinates are local to the side-view tile. Draw four moving legs behind
 // the belly. During stance each foot travels backwards at the ground speed.
 const stepLength=.4;
+const strideSize=()=>host?.traveling?.() ? .57 : stepLength;
 const torso = new Path2D('M0 0 H405 L378 103 L306 169 L301 223 H280 V217 H260 V222 H229 V228 H210 V233 H156 V230 H116 V233 H94 V229 H63 V233 H0 Z');
 const muzzle = new Path2D('M226 120 L375 71 H430 V271 H330 V224 L302 219 L266 198 Z');
 function lookAhead(){
+  if(host?.onWheel?.()||host?.traveling?.())return 1;
   // 步伐由路程决定，抬头和嗅闻则按时间交替，让四只脚在转头时继续迈步。
   const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
   if(mode==='feed')return ease(Math.abs(goal-x)/size*1.8);
@@ -220,11 +234,17 @@ function lookAhead(){
   return 1-ease((t-.65)/.5)*ease((2.05-t)/.5);
 }
 function stride(){
+  const up=lookAhead();
+  actor.dataset.gait=up>.8?'forward':up<.2?'sniff':'turn';
+  drawKoudeStride(ctx,phase,up,strideSize(),reduced.matches?4:stroll?6:10);
+}
+// 门店和桌面共用同一套步态，预览不改变桌宠的朝向和步幅。
+function drawKoudeStride(ctx,phase,up,step,liftSize){
   ctx.save();
   ctx.scale(455/430,455/430);
   ctx.translate(-215,-271);
-  const strideLength=430*433/455*stepLength;
-  const lift=Math.round((reduced.matches?4:stroll?6:10)*Math.sin(phase)**2);
+  const strideLength=430*433/455*step;
+  const lift=Math.round(liftSize*Math.sin(phase)**2);
   function leg(hip,offset,far){
     const fraction=(phase/(2*Math.PI)+offset)%1;
     const swing=Math.max(0,2*fraction-1);
@@ -252,7 +272,7 @@ function stride(){
   leg(120,.5,true);leg(212,0,true);leg(84,0,false);leg(251,.5,false);
   ctx.translate(0,-lift);
   // 以耳后为支点转头，胸口沿下巴的同一旋转轨迹补齐。
-  const up=lookAhead(), angle=.72*up;
+  const angle=.72*up;
   const chinX=290+47*Math.cos(angle)+77*Math.sin(angle);
   const chinY=158+77*Math.cos(angle)-47*Math.sin(angle);
   ctx.beginPath();ctx.moveTo(268,170);ctx.lineTo(278,216);
@@ -265,7 +285,6 @@ function stride(){
   ctx.restore();
   ctx.beginPath();ctx.moveTo(278,216);ctx.quadraticCurveTo(309,225,chinX,chinY);
   ctx.lineWidth=9;ctx.strokeStyle='#211420';ctx.stroke();
-  actor.dataset.gait=up>.8?'forward':up<.2?'sniff':'turn';
   ctx.translate(290,158);ctx.rotate(-angle);ctx.translate(-290,-158);
   ctx.clip(muzzle);
   ctx.drawImage(atlas,53,752,430,271,0,0,430,271);
@@ -275,7 +294,8 @@ function draw(t){
   const carrying=drag?.dragging;
   const floor=feetY(), top=carrying?heldY():Math.max(Math.min(base,size*.9),floor-dropHeight);
   actor.style.left=shadow.style.left=x+'px';actor.style.top=top+'px';
-  shadow.style.top=marker.style.top=food.style.top=floor+'px';
+  shadow.style.top=marker.style.top=floor+'px';
+  food.style.top=(mode==='feed'?Math.max(Math.min(base,size*.9),base-perch-goalRise):floor)+'px';
   const walking=mode==='walk'||mode==='feed';
   if(mode==='eat')food.style.transform='translate(-50%,-100%) scale('+Math.max(0,1-Math.floor(age*3)/4)+')';
   if(mode==='feed')food.style.transform='translate(-50%,-100%)';
@@ -373,7 +393,7 @@ function loop(ms){
 }
 pet.addEventListener('pointerdown',e=>{
   if(e.button!==0||drag||host?.blocked())return;
-  pet.setPointerCapture(e.pointerId);
+  if(e.isTrusted)pet.setPointerCapture(e.pointerId);
   host?.interrupt();
   if(e.pointerType!=='mouse')holdMenu(e,true);
   drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,y:e.clientY,offset:e.clientX-x,
@@ -419,8 +439,7 @@ window.addEventListener('resize',resize);
 if(host)likes=host.likes();
 resize();hearts();actor.dataset.mode=mode;
 atlas.onload=()=>{
-  const avatar=$('#portrait').getContext('2d');
-  avatar.drawImage(atlas,...frames.front.slice(0,4),1,6,102,86);
+  $('#portrait')?.getContext('2d').drawImage(atlas,...frames.front.slice(0,4),1,6,102,86);
   requestAnimationFrame(loop);
 };
 atlas.src=document.currentScript.dataset.atlas||'assets/koude.png';

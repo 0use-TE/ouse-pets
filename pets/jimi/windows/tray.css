@@ -39,6 +39,7 @@ button.banner:hover .portrait { bottom: 2px; }
   clip-path: polygon(0 3px,3px 3px,3px 0,calc(100% - 3px) 0,calc(100% - 3px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 3px),0 calc(100% - 3px));
 }
 .balance img { width: 24px; }
+.balance .coin { width: 19px; height: 19px; }
 .choices { padding: 6px 6px 9px; }
 .choices button {
   display: flex; align-items: center; width: 100%; height: 36px; gap: 12px;

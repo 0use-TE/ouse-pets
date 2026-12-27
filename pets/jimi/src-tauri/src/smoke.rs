@@ -47,6 +47,29 @@ pub fn start(app: &AppHandle, pet: &WebviewWindow) {
     app.listen_any("smoke-report", move |ev| {
         let o: serde_json::Value = serde_json::from_str(ev.payload()).unwrap();
         report(o.clone());
+        if let Some(stage) = match o["stage"].as_str() {
+            Some("buddy-hit") => Some("buddy-regions"),
+            Some("book-hit") => Some("book-regions"),
+            Some("submenu-hit") => Some("submenu-regions"),
+            Some("wheel-hit") => Some("wheel-regions"),
+            _ => None,
+        } {
+            let state = handle.state::<Surface>();
+            let frame = state.lock().unwrap();
+            let hit = |key: &str| {
+                frame.hit(
+                    o[key][0].as_i64().unwrap() as i32,
+                    o[key][1].as_i64().unwrap() as i32,
+                    false,
+                )
+            };
+            let ok = hit("body") && !hit("corner");
+            drop(frame);
+            report(json!({"stage":stage,"failed":!ok}));
+            if !ok {
+                handle.exit(6);
+            }
+        }
         if o["failed"] == true {
             handle.exit(2);
         }
@@ -121,7 +144,7 @@ pub fn start(app: &AppHandle, pet: &WebviewWindow) {
             }
             crate::tray::on_event(&icon, event.clone());
         }
-        thread::sleep(Duration::from_secs(32));
+        thread::sleep(Duration::from_secs(65));
         report(json!({"failed":true,"reason":"timeout"}));
         app.exit(4);
     });

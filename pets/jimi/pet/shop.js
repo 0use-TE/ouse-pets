@@ -1,5 +1,5 @@
 // 基米小铺。页面只负责挑选与展示，实际扣款和奖励走桌宠共用的养成逻辑。
-window.createShop = function ({ make, fishIcon, currencyIcon = fishIcon, facePic, jobIcons, care, state, serve, act, partner }) {
+window.createShop = function ({ make, fishIcon, currencyIcon = fishIcon, facePic, jobIcons, care, state, serve, act, partner, showPet, work }) {
   const unit = partner ? '金币' : '条', currency = partner ? '金币' : '条小鱼干';
   const earnLabel = partner ? '赚金币' : '赚鱼';
   const el = make('div', { className: 'body shop' });
@@ -7,10 +7,10 @@ window.createShop = function ({ make, fishIcon, currencyIcon = fishIcon, facePic
     <div class="shop-awning" aria-hidden="true"></div>
     <div class="shop-top">
       <div class="shop-nav" role="group" aria-label="小铺分页">
-        <button data-page="food">食物</button><button data-page="earn">${earnLabel}</button>
+        <button data-page="food">食物</button><button data-page="earn">${earnLabel}</button>${work?'<button data-page="work">打工</button>':''}
       </div>
       <span class="shop-status" role="status" aria-live="polite"></span>
-      <span class="wallet"><b></b></span>
+      ${partner ? '' : '<span class="wallet"><b></b></span>'}
     </div>
     <div class="shop-pages">
       <div class="shop-food">
@@ -34,8 +34,7 @@ window.createShop = function ({ make, fishIcon, currencyIcon = fishIcon, facePic
   for (let i = 0; i < 20; i++) q('.shop-awning').append(make('i'));
   const icon = () => { const img = fishIcon(); img.alt = ''; return img; };
   const wallet = q('.wallet');
-  wallet.prepend(currencyIcon());
-  if (partner) wallet.prepend(make('small',{textContent:'共用钱包'}));
+  wallet?.prepend(currencyIcon());
   let foods = [
     { key: 'fish', name: '小鱼干', price: 1, gain: care.meal, icon },
     ...JIMI_FOODS,
@@ -50,7 +49,7 @@ window.createShop = function ({ make, fishIcon, currencyIcon = fishIcon, facePic
   }
   function label(node, text) { if (node.textContent !== text) node.textContent = text; }
   function price(n) { return make('span', { className: 'price' }, currencyIcon(), String(n)); }
-  let cards;
+  let cards, workTeam='', panel, pair;
   function fillShelf() {
     q('.shelf').replaceChildren();
     cards = foods.map(f => {
@@ -94,7 +93,7 @@ window.createShop = function ({ make, fishIcon, currencyIcon = fishIcon, facePic
         make('span', {className:'job-icon'}, picture), make('b', {textContent: title}),
         make('span', {className:'job-time', textContent: time}), info, gain);
       btn.dataset.job = key;
-      btn.onclick = () => { const msg = act(key); if (msg) report(msg); update(); };
+      btn.onclick = () => { showPet?.(current === partner); const msg = act(key); if (msg) report(msg); update(); };
       q('.jobs').append(btn);
       return { key, info, gain, btn, title, time };
     });
@@ -104,9 +103,9 @@ window.createShop = function ({ make, fishIcon, currencyIcon = fishIcon, facePic
     const left = remaining.pond;
     label(q('.pond-title span'), left ? `剩${left}次` : '');
     label(net, left ? `收网 +${DAILY.pond.fish}${partner ? ' 金币' : ''}` : '已捞完');
-    net.disabled = !left;
+    net.disabled = !left || !!s.work;
     canvas.toggleAttribute('data-empty', !left);
-    pond.enable(left > 0);
+    pond.enable(left > 0 && !s.work);
     const trips = care.tripsLeft(), more = !remaining.pat && remaining.fur > 0;
     const huntMax = Math.min(remaining.hunt, care.PRIZE.most);
     const rows = {
@@ -117,7 +116,7 @@ window.createShop = function ({ make, fishIcon, currencyIcon = fishIcon, facePic
       trip: [`剩${trips}次`, `${TRIP.min}~${TRIP.max}`, trips],
       focus: [`剩${remaining.focus}次`, 2, remaining.focus],
     };
-    const busy = s.out ? '外出中' : s.focus ? '专注中' : s.busy;
+    const busy = s.work ? '打工中' : s.out ? '外出中' : s.focus ? '专注中' : s.busy;
     for (const { key, info, gain, btn, title, time } of tasks) {
       const [text, n, count] = rows[key];
       const done = key !== 'fur' && !count;
@@ -142,38 +141,64 @@ window.createShop = function ({ make, fishIcon, currencyIcon = fishIcon, facePic
       label(plus, !inc ? '—' : after === value ? '已满' : '+' + (after - value));
       row.title = inc > after - value ? '最多增加 ' + inc + '，上限 100' : '';
     }
-    short = s.fish < f.price;
-    const reason = s.out ? '外出中' : s.busy || (!f.treat && s.full > 95 ? '已吃饱' : '');
+    short = !s.unlimited && s.fish < f.price;
+    const reason = s.work ? '打工中' : s.out ? '外出中' : s.busy || (!f.treat && s.full > 95 ? '已吃饱' : '');
     pay.disabled = !!reason;
-    const caption = reason || (short ? `差 ${f.price-s.fish} ${unit} · 去${earnLabel}` : `喂食 · ${f.price} ${unit}`);
+    const caption = reason || (s.unlimited ? '喂食' : short ? `差 ${f.price-s.fish} ${unit} · 去${earnLabel}` : `喂食 · ${f.price} ${unit}`);
     label(pay, caption);
     pay.classList.toggle('need', !reason && short);
   }
   pay.onclick = () => {
     if (short) return open(current === partner ? 'buddyEarn' : 'earn');
+    showPet?.(current === partner);
     const msg = serve(selected);
     if (msg) report(msg);
     update();
   };
   function update() {
     if (!el.isConnected || el.closest('[hidden]')) { pond.enable(false); return; }
+    if (work) {
+      const both=!!work.shiftFor('both');
+      for (const b of el.querySelectorAll('[data-pet]')) {
+        b.disabled=!!workTeam && both;
+        b.classList.toggle('on-shift',!!workTeam && !both && !!work.current(b.dataset.pet));
+      }
+    }
+    if (workTeam) {panel?.update();return;}
     const s = state(), remaining = care.remaining();
-    label(wallet.querySelector('b'), String(s.fish));
-    wallet.title = `${partner ? '基米和扣嘚共用金币。' : ''}陪伴每30分钟送1${unit}，今日剩${remaining.stay}${unit}`;
-    if (partner) wallet.setAttribute('aria-label',`共用钱包，${s.fish} 枚金币`);
+    if (wallet) {
+      label(wallet.querySelector('b'), String(s.fish));
+      wallet.title = `陪伴每30分钟送1${unit}，今日剩${remaining.stay}${unit}`;
+    }
     activity = earn ? jobs(s, remaining) : '';
     if (!earn) food(s);
     if (!timer) label(status, activity);
   }
   if (partner) {
-    q('[data-page=food]').textContent = '基米';
-    const tab = make('button', { textContent: '扣嘚' });
-    tab.dataset.page = 'snacks';
-    q('.shop-nav').insertBefore(tab, q('[data-page=earn]'));
+    const pets = make('div', { className: 'shop-nav shop-pets' });
+    pets.setAttribute('role', 'group');
+    pets.setAttribute('aria-label', '选择宠物');
+    for (const [id, name, face] of [['jimi','基米',facePic('happy')],['koude','扣嘚',partner.facePic('front')]]) {
+      const tab = make('button', {}, face, name);
+      tab.dataset.pet = id;
+      tab.onclick = () => open(workTeam ? 'work' : id === 'koude' ? earn ? 'buddyEarn' : 'snacks' : earn ? 'earn' : 'food',id);
+      pets.append(tab);
+    }
+    if(work) {
+      pair=make('button',{hidden:true,onclick:()=>open('work','both')},'一起');
+      pair.dataset.team='both';
+      pets.append(pair);
+    }
+    q('.shop-top').prepend(pets);
+    pets.after(status);
   }
   const tabs = [...el.querySelectorAll('[data-page]')];
-  function open(view) {
-    const who = partner && (view === 'snacks' || view === 'buddyEarn') ? partner : original;
+  function open(view,team) {
+    if(view==='workJimi'||view==='workKoude') { team=view==='workJimi'?'jimi':'koude';view='work'; }
+    workTeam=work && view==='work' ? work.shiftFor('both')?.team || team ||
+      (work.current('jimi')?'jimi':work.current('koude')?'koude':'both') : '';
+    const who = partner && (view === 'snacks' || view === 'buddyEarn' || workTeam==='koude' ||
+      workTeam==='both' && current===partner) ? partner : original;
     if (who !== current || !cards) {
       current = who;
       ({ foods, care, state, act, serve, facePic } = who);
@@ -183,19 +208,27 @@ window.createShop = function ({ make, fishIcon, currencyIcon = fishIcon, facePic
     }
     earn = view === 'earn' || view === 'buddyEarn';
     el.dataset.owner = current === original ? 'jimi' : 'koude';
+    activity='';
     report();
-    q('.shop-food').hidden = earn; q('.shop-earn').hidden = !earn;
-
-    tabs.forEach(b => {
-      const selected = b.dataset.page === 'earn' ? earn :
-        (partner || !earn) && b.dataset.page === (current === original ? 'food' : 'snacks');
-      b.setAttribute('aria-pressed', selected);
-    });
+    el.dataset.pageView=workTeam?'work':earn?'earn':'food';
+    q('.shop-food').hidden = earn || !!workTeam; q('.shop-earn').hidden = !earn;
+    if (pair) {
+      pair.hidden=!workTeam;
+      pair.setAttribute('aria-pressed',workTeam==='both');
+      if(workTeam) {
+        if(!panel) {panel=createPetShopPanel(work);q('.shop-pages').append(panel.el);}
+        panel.open(workTeam);
+      } else if(panel) panel.el.hidden=true;
+    }
+    for (const b of el.querySelectorAll('[data-pet]')) b.setAttribute('aria-pressed', b.dataset.pet === (workTeam||el.dataset.owner));
+    for (const b of tabs) b.setAttribute('aria-pressed', b.dataset.page === el.dataset.pageView);
     q('.shop-pages').scrollTop = 0;
     if (!earn) pond.enable(false);
     update();
   }
-  for (const b of tabs) b.onclick = () => open(b.dataset.page === 'earn' && current === partner ? 'buddyEarn' : b.dataset.page);
+  for (const b of tabs) b.onclick = () => open(b.dataset.page==='work' ? 'work' : current === partner
+    ? b.dataset.page === 'earn' ? 'buddyEarn' : 'snacks'
+    : b.dataset.page);
   open('food');
   return { el, update, open, report };
 };

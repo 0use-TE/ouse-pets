@@ -85,6 +85,7 @@ def run(browser, file, touch=False):
         expect(page.locator('#status')).to_have_text('睡出泡泡')
         assert page.evaluate("mode==='emote' && actor.dataset.face==='bubble'")
         page.click('#tasks [data-app=shop]')
+        expect(page.locator('.choices button')).to_have_count(6)
         page.click('.choices [aria-label="鸡蛋"]')
         page.click('#serve')
         expect(page.locator('#food')).to_be_visible()

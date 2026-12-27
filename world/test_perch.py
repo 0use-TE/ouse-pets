@@ -5,12 +5,84 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def check_layers(browser, file):
+    """把两只拖到同一个点，检查真实命中顺序、家具前后景、放下和取消。"""
+    page = browser.new_page(viewport={'width':960,'height':690}, has_touch=True,
+                            reduced_motion='reduce', offline=True)
+    errors = []
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.set_default_timeout(3500)
+    page.add_init_script("""localStorage['desk-met']='1';
+        localStorage['koude-spot']=JSON.stringify({x:.68,up:170});""")
+    page.add_init_script("localStorage['desk-guide']='1'")
+    page.goto(file.as_uri())
+    page.wait_for_function('previous>0')
+    ev = page.evaluate
+    ev("""life.prefs.social=life.prefs.avoid=life.prefs.useHome=false;
+        jimi.stay=true; jimi.do('idle'); change('front');""")
+    client = page.context.new_cdp_session(page)
+
+    def touch(event,x=None,y=None):
+        points=[] if x is None else [{'x':x, 'y':y}]
+        client.send('Input.dispatchTouchEvent',{'type':event,'touchPoints':points})
+
+    def drag(start,end,finger):
+        if finger:
+            touch('touchStart',*start)
+            touch('touchMove',*end)
+        else:
+            page.mouse.move(*start)
+            page.mouse.down()
+            page.mouse.move(*end,steps=5)
+
+    def release(finger):
+        if finger:
+            touch('touchCancel')
+        else:
+            page.mouse.up()
+        page.wait_for_function("!document.querySelector('[data-carried]') && !drag && jimi.state.act!=='fall'")
+
+    order = '[jimi.el,game].map(el=>getComputedStyle(el).zIndex)'
+    normal = ev(order)
+    for cat in [True,False]:
+        a,b = ev('[ [catMid(jimi.state),jimi.state.y+121*jimi.state.scale], [x,feetY()-size*.46] ]')
+        source,target=(a,b) if cat else (b,a)
+        drag(source,target,not cat)
+        page.wait_for_function("""([px,py,cat])=>{
+            const items=document.elementsFromPoint(px,py).filter(el=>el===pet || jimi.el.contains(el));
+            return items.includes(pet) && items.some(el=>jimi.el.contains(el)) &&
+              (cat ? jimi.state.act==='held' && jimi.el.contains(items[0]) : mode==='held' && items[0]===pet);
+        }""",arg=[*target,cat])
+        assert ev("document.querySelector('body > [data-carried]') === "+('jimi.el' if cat else 'game'))
+        if cat:
+            page.mouse.move(*source,steps=4)
+        release(not cat)
+        assert ev(order) == normal
+
+    ev("deskWallet.earn(80); nest.toggle('wheel'); jimiHome.show('bed',.15)")
+    for selector,layers,finger in [('[data-furniture=wheel]',1,False),('body>canvas[width="88"]',2,True)]:
+        rect=page.locator(selector).first.bounding_box()
+        start=(rect['x']+rect['width']/2,rect['y']+rect['height']-8)
+        drag(start,(480,start[1]),finger)
+        page.wait_for_function("""n=>{
+            const lifted=[...document.querySelectorAll('body > [data-carried]')];
+            const z=el=>Number(getComputedStyle(el).zIndex);
+            return lifted.length===n && lifted.every(el=>z(el)>Math.max(z(jimi.el),z(game)));
+        }""",arg=layers)
+        release(finger)
+        assert not ev('nest.busy')
+    assert not errors,errors
+    page.close()
+    print('PASS',file.name,'overlap, furniture, release, touch cancel',flush=True)
+
+
 def check(browser, file, duo, touch=False):
     page = browser.new_page(viewport={'width':960,'height':690},has_touch=touch,offline=True)
     page.set_default_timeout(4500)
     page.add_init_script("localStorage.setItem('desk-met','1')")
     errors = []
     page.on('pageerror',lambda e:errors.append(str(e)))
+    page.add_init_script("localStorage['desk-guide']='1'")
     page.goto(file.as_uri())
     page.wait_for_function('previous>0')
     pet = page.locator('#pet')
@@ -80,6 +152,7 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         browser=pw.chromium.launch()
         for file in [ROOT/'index.html',ROOT/'dist/小小同桌.html']:
+            check_layers(browser,file)
             check(browser,file,True)
             check(browser,file,True,True)
         for file in [ROOT/'pets/koude/index.html',ROOT/'pets/koude/dist/扣嘚桌宠.html']:

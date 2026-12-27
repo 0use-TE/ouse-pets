@@ -3,7 +3,7 @@ use std::{fs, io::Read};
 use tauri::{Manager, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
-const MAX: usize = 65_536;
+const MAX: usize = 131_072;
 
 #[tauri::command]
 pub async fn export_save(window: WebviewWindow, data: String) -> Result<bool, ()> {
@@ -14,8 +14,8 @@ pub async fn export_save(window: WebviewWindow, data: String) -> Result<bool, ()
         .dialog()
         .file()
         .set_parent(&window)
-        .add_filter("基米存档", &["json"])
-        .set_file_name("基米存档.json")
+        .add_filter("小小同桌存档", &["json"])
+        .set_file_name("小小同桌存档.json")
         .blocking_save_file()
     else {
         return Ok(false);
@@ -40,7 +40,7 @@ pub async fn read_save(window: WebviewWindow) -> Result<Option<String>, ()> {
         .dialog()
         .file()
         .set_parent(&window)
-        .add_filter("基米存档", &["json"])
+        .add_filter("小小同桌存档", &["json"])
         .blocking_pick_file()
     else {
         return Ok(None);
@@ -58,8 +58,8 @@ pub async fn read_save(window: WebviewWindow) -> Result<Option<String>, ()> {
 }
 
 #[tauri::command]
-pub async fn confirm_import(window: WebviewWindow, fish: u32) -> bool {
-    window.label() == "pet" && crate::popup::confirm(window.app_handle(), fish).await
+pub async fn confirm_import(window: WebviewWindow, fish: u64, format: Option<String>) -> bool {
+    window.label() == "pet" && crate::popup::confirm(window.app_handle(), fish, format).await
 }
 
 #[tauri::command]
@@ -70,7 +70,7 @@ pub fn transfer_error(window: WebviewWindow, saving: bool) {
     let (title, reason) = if saving {
         ("导出失败", "请选择可写的 .json 文件。")
     } else {
-        ("导入失败", "请选择有效的基米存档。")
+        ("导入失败", "请选择有效的双宠、基米或扣嘚存档。")
     };
     crate::popup::notice(window.app_handle(), title, reason);
 }

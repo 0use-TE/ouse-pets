@@ -10,7 +10,7 @@
   <a href="https://0use.net/jimi-pet/faces/">表情册</a>
 </p>
 
-本目录保留 [基米单宠版 v1.0.1](https://github.com/0use-TE/jimi-pet/releases/tag/v1.0.1)。下方命令在 `pets/jimi` 内运行。
+本目录保留 [基米单宠版 v1.0.1](https://github.com/0use-TE/jimi-pet/releases/tag/v1.0.1) 的下载和介绍。当前源码构建的 [Windows 桌宠](windows/README.md) 已接入扣嘚，需保留仓库中的 `world` 和 `pets/koude` 目录。下方命令在 `pets/jimi` 内运行。
 
 ## 下载 v1.0.1
 
@@ -72,9 +72,10 @@ const jimi = mount({ size: 0.6, bottom: 12 });
 | 命令 | 用途 |
 | --- | --- |
 | `npm run dev:win` | 启动 Windows 开发版 |
+| `npm run build:desktop` | 生成仓库根目录的 `dist/小小同桌.exe`，供本机试玩 |
 | `npm run build:win` | 构建 Windows 便携程序和安装包 |
 | `npm run build:embed` | 构建挂件脚本、演示页、ZIP 和模块包 |
-| `npm run build:release` | 在 Windows x64 生成全部发布附件和校验文件 |
+| `npm run build:release` | 在 Windows x64 生成小小同桌双宠版发布附件和校验文件 |
 
 [开发指南与测试](docs/开发指南.md) · [本地跑步预览](tools/preview.html) · [设计笔记](docs/基米桌宠设计.md)
 

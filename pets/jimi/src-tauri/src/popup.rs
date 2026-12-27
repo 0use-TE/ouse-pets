@@ -17,7 +17,8 @@ pub enum View {
         multi: bool,
     },
     Confirm {
-        fish: u32,
+        fish: u64,
+        format: Option<String>,
     },
     Notice {
         title: &'static str,
@@ -78,9 +79,9 @@ pub fn notice(app: &AppHandle, title: &'static str, message: &'static str) {
     present(app, View::Notice { title, message }, None, None);
 }
 
-pub async fn confirm(app: &AppHandle, fish: u32) -> bool {
+pub async fn confirm(app: &AppHandle, fish: u64, format: Option<String>) -> bool {
     let (tx, mut rx) = channel(1);
-    present(app, View::Confirm { fish }, None, Some(tx));
+    present(app, View::Confirm { fish, format }, None, Some(tx));
     rx.recv().await.unwrap_or(false)
 }
 

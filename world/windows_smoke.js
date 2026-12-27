@@ -28,10 +28,14 @@
       check(drawn(pet) && drawn(jimi.el.querySelector('canvas')), '宠物画布为空');
       check(q('#tray canvas').offsetWidth === q('#portrait').offsetWidth, '任务栏头像大小不同');
       if (sessionStorage.getItem('fed')) {
+        check(!q('[data-guide-step]'),'新手引导重复出现');
         check(deskWallet.coins === 9 && companion.fish === 9 && desk.snapshot().state.fish === 9, '重载后余额异常');
         report('PASS Windows 双宠绘制、任务栏、自动睡眠、右键唤醒、喂食、共用钱包和重载');
         return;
       }
+      check(q('[data-guide-step="1"]'),'未显示首次引导');
+      q('.book-close').click();
+      check(!q('.desk-book'),'无法跳过引导');
       await waitFor(() => q('#animal').dataset.pose === 'sleep', '扣嘚没有自然入睡');
       pet.dispatchEvent(new MouseEvent('contextmenu', { bubbles:true, cancelable:true, button:2 }));
       item('动作');
