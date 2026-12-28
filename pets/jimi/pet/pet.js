@@ -65,14 +65,23 @@
     const moves = liftSheet.actions.map(a => ({ ...a, duration: a.times.reduce((sum, ms) => sum + ms, 0) }));
     let lastMove = null, landing = null;
     function pickUp() {
+      up = 0; home = landed = landing = null; called = false; laps = 0; clicks = [];
+      hits.forEach(h => h.style.cursor = 'grabbing');
+      if (act === 'doze' && frame < WAKE) {
+        // 保留蜷睡帧和呼吸时钟，不播放拎起、落地或惊醒动作。
+        drag.moved = drag.asleep = true;
+        el.setAttribute('data-carried', '');
+        const before = sink();
+        onEvent('lift', 'sleep');
+        drag.grip.y += sink() - before;
+        return;
+      }
       // 只在真正拖动时抽一次，同一次抓起不会换姿势。
       const choices = moves.filter(move => move !== lastMove);
       const move = choices[Math.floor(Math.random() * choices.length)] ?? moves[0];
       lastMove = move;
       Object.assign(drag, { moved: true, move, since: now, lastX: drag.p.x, angle: 0, spin: 0 });
-      up = 0; home = landed = landing = null; called = false; laps = 0; clicks = [];
       bubble(); start('held'); onEvent('lift', move.key);
-      hits.forEach(h => h.style.cursor = 'grabbing');
     }
     function heldFrame(age, move) {
       // 原版是斜着垂下来的，起落只经过半悬空的姿势。
@@ -87,6 +96,12 @@
     }
     const extension = () => liftSheet.extra[frame] ?? liftSheet.hang;
     function dangle(dt) {
+      if (drag.asleep) {
+        x = clampX(drag.q.x - drag.grip.x * scale);
+        y = Math.min(bottom(), Math.max(-30 * scale, drag.q.y - drag.grip.y * scale));
+        host.place(x, y);
+        return;
+      }
       frame = heldFrame(now - drag.since, drag.move);
       // 保留按下时的抓点，不把胸口或尾巴吸到后颈。脚底靠近任务栏时让出垂腿的高度。
       const classic = drag.move.key === 'classic';
@@ -113,10 +128,16 @@
       drag.angle = Math.max(-limit, Math.min(limit, drag.angle));
     }
     function settle(grab) {                  // 靠近地面或窗口上边就站上去
-      const feet = y + (FOOT + extension()) * scale, mid = x + W * scale / 2, near = 34 * scale, low = host.size().h;
+      const feet = y + (FOOT + (grab.asleep ? 0 : extension())) * scale, mid = x + W * scale / 2, near = 34 * scale, low = host.size().h;
       const edge = ledges().filter(l => mid > l.left && mid < l.right && l.y - feet > -2 * near && l.y - feet < 3 * near && l.y > (FOOT - 40) * scale).sort((a, b) => Math.abs(a.y - feet) - Math.abs(b.y - feet))[0];
       perch = low - feet < near ? 0 : low - (edge ? edge.y : feet);
       rise = targetRise = 0;
+      if (grab.asleep) {
+        el.removeAttribute('data-carried');
+        y = floor(); host.place(x, y);
+        onEvent('put');
+        return;
+      }
       // 快速松手从相应的半空姿势收腿，不先切到完全悬空或跳跃的帧。
       const first = frame < enter ? transitions - 1 - frame : grab.move.key === 'classic' ? enter + 1 : enter;
       // 踩空气或抱爪时沿最近的半圈收腿，至多用 96 毫秒。
@@ -385,7 +406,7 @@
       if (act === 'pounce' && hunt) sweep();
       if (act === 'pounce' && play) { target = under(); if (Math.abs(target - x) > 2) face(target > x ? 1 : -1); }
       if ((act === 'walk' || act === 'run' || act === 'pounce') && step(anims[act].step * scale)) return; // 一帧挪一步，脚不打滑
-      if (act === 'doze' && frame === SLEEP[1] && now < wakeAt) frame = SLEEP[0];
+      if (act === 'doze' && frame === SLEEP[1] && (now < wakeAt || drag || el.hasAttribute('data-riding'))) frame = SLEEP[0];
       if (act === 'calm' && frame >= anims.calm.n) frame = 0;
       if (frame >= anims[act].n) ended();
     }
@@ -419,6 +440,9 @@
     function tick(t) {
       const dt = Math.min(100, t - (tick.last ?? t)); tick.last = t; now += dt;
       if (gone === 'away') return requestAnimationFrame(tick);
+      const riding = el.hasAttribute('data-riding');
+      if (act === 'doze' && (drag || riding)) wakeAt += dt;
+      if (act === 'calm' && riding) showEnd += dt;
       dropFood(dt); fly(dt);
       if (act === 'calm' && now >= showEnd) { show = show.slice(1); if (show.length) { showEnd = now + show[0][1]; onEvent('face', show[0][0]); } else { const f = frame; idle(); if (act === 'idle') frame = f; } }
       if (act === 'fall' && landing) land();
@@ -449,7 +473,7 @@
     }
     el.addEventListener('contextmenu', e => { if (onMenu) { e.preventDefault(); menu(); } });
     el.addEventListener('pointerdown', e => {
-      if (e.button || e.ctrlKey || drag) return;
+      if (e.button || e.ctrlKey || drag || el.hasAttribute('data-riding')) return;
       if (e.pointerType === 'touch') { const id = e.pointerId; setTimeout(() => { if (drag?.id === id && !drag.moved && drag.at === e.timeStamp) menu(); }, 500); }
       const p = host.point(e), grip = { x: (p.x - x) / scale, y: (p.y - y + up) / scale };
       drag = { id: e.pointerId, p, grip, moved: false, at: e.timeStamp };
@@ -467,8 +491,9 @@
       if (e.pointerId !== drag.id) return;
       const p = host.point(e), dx = p.x - drag.p.x, dy = p.y - drag.p.y;
       if (!drag.moved && Math.hypot(dx, dy) < 5) return;
-      if (!drag.moved) pickUp();
       drag.q = p;
+      if (!drag.moved) pickUp();
+      if (drag.asleep) dangle(0);
     });
     const drop = e => {
       if (!drag || e.pointerId !== drag.id) return;
@@ -518,7 +543,20 @@
         if (/^(walk|run|pounce)$/.test(act)) idle();
         return true;
       },
-      retarget(to) { if (!home) return; home.x = to; target = clampX(to); if (/^(walk|run|pounce)$/.test(act) && Math.abs(target - x) > 2) face(target > x ? 1 : -1); },
+      retarget(to, level, route) {
+        if (!home || (route && route !== home)) return;
+        if (level != null) home.rise = targetRise = level;
+        home.x = to; target = clampX(to);
+        if (/^(walk|run|pounce)$/.test(act) && Math.abs(target - x) > 2) face(target > x ? 1 : -1);
+      },
+      // 家具搬动的是临时落脚点，不改变动作、原来的手动位置或跳跃高度。
+      ride(left, level) {
+        if (drag || gone || hunt || home || food || play || act === 'fall' || act === 'held') return false;
+        x = target = clampX(left);
+        perch = 0; rise = targetRise = level;
+        y = floor(); host.place(x, y - up);
+        return true;
+      },
       set cushion(v) { if (v !== cushion) { cushion = v; drawn = ''; layout(); } },
       descend, after(f) { landed = f; }, nap() { nap(); return true; },
       wake() {

@@ -4,17 +4,17 @@
 
 基米和扣嘚是住在同一张桌面上的像素宠物。它们会散步、打盹、玩玩具，还能一起去宠物店打工。你可以把它们放在 Windows 桌面上，也可以在浏览器里离线玩。
 
-## 下载 [V1.0.1](https://github.com/0use-TE/ouse-pets/releases/tag/v1.0.1)
+## 下载 [V1.0.2](https://github.com/0use-TE/ouse-pets/releases/tag/v1.0.2)
 
 | 版本 | 打开方式 |
 | --- | --- |
-| [Windows x64 安装版](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.1/Ouse-Pets-1.0.1-windows-x64-setup.exe) | 运行安装程序，从开始菜单打开「小小同桌」 |
-| [Windows x64 便携版](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.1/Ouse-Pets-1.0.1-windows-x64-portable.zip) | 解压后双击 `小小同桌.exe` |
-| [浏览器离线版](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.1/Ouse-Pets-1.0.1-offline.zip) | 解压后用浏览器打开 `小小同桌.html` |
+| [Windows x64 安装版](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.2/Ouse-Pets-1.0.2-windows-x64-setup.exe) | 运行安装程序，从开始菜单打开「小小同桌」 |
+| [Windows x64 便携版](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.2/Ouse-Pets-1.0.2-windows-x64-portable.zip) | 解压后双击 `小小同桌.exe` |
+| [浏览器离线版](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.2/Ouse-Pets-1.0.2-offline.zip) | 解压后用浏览器打开 `小小同桌.html` |
 
-**从 V1.0.0 升级** 请先退出旧版，手动安装一次 V1.0.1。便携版请解压新版后运行。此后可在「同桌小屋 → 设置」管理自动更新，或手动检查 GitHub 上的新版本。
+**从 V1.0.1 升级** 在「同桌小屋 → 设置」点「检查更新」，下载完成后点「重启更新」。V1.0.0 需先从托盘退出，再手动安装新版或解压新版便携包。
 
-Windows 版需要 Microsoft Edge WebView2。首次切换到双宠版前，建议先从托盘导出存档并退出旧版。详见 [Windows 使用说明](pets/jimi/windows/README.md) 和 [SHA-256 校验清单](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.1/SHA256SUMS.txt)。
+Windows 版需要 Microsoft Edge WebView2。首次切换到双宠版前，建议先从托盘导出存档并退出旧版。详见 [Windows 使用说明](pets/jimi/windows/README.md) 和 [SHA-256 校验清单](https://github.com/0use-TE/ouse-pets/releases/download/v1.0.2/SHA256SUMS.txt)。
 
 [网页版](https://0use.net/ouse-pets/) 支持电脑和触屏。进度保存在当前浏览器，与基米单宠网站、离线文件和 Windows 版分别保存。需要换设备时，可以通过「双宠存档」导出和导入。
 
@@ -25,8 +25,9 @@ Windows 版需要 Microsoft Edge WebView2。首次切换到双宠版前，建议
 首次打开会显示四步新手引导。欢迎页可以点按或拖动基米和扣嘚练习，练习不改变桌面位置。随后可以在小铺、小窝和打工页查看实际操作。选「跳过」或按 Esc 可关闭，想再看时打开「同桌小屋 → 设置 → 新手引导 → 重新查看」。引导只在本机记录一次，不随存档导入或导出。
 
 - 右键任一宠物或点右下角头像，在「游戏」里选「贴贴」「传毛线球」或「挨着睡」。打开「扣嘚跟着基米」，基米走远时扣嘚就会跟上。
-- 拖动扣嘚，松手后它会和基米一样悬浮在原处，也能站到窗口上沿。刷新页面会记住位置。把它拖回任务栏就能落地，放到地面上的基米身边，两只会靠在一起。右键桌面空白处，可以叫它们一起过来。
-- 点扣嘚摸头，睡着时点一下叫醒。打开「同桌小屋 → 小铺」选扣嘚，可以喂苹果（1 枚金币）、鸡蛋（2 枚）、面包虫和蓝莓（各 3 枚）、鸡腿（4 枚）或南瓜盅（5 枚）。吃饱后也能喂面包虫和蓝莓。攒满五颗心就会打滚。
+- 拖动扣嘚，松手后它会和基米一样悬浮在原处，也能站到窗口上沿。刷新页面会记住位置。把它拖回任务栏就能落地。两只都醒着时，把扣嘚放到基米身边，它们会靠在一起。右键桌面空白处，可以叫它们一起过来。
+- 基米和扣嘚睡着时，拖动只会换位置，轻点一下才会叫醒。拖动正在使用的窝、纸箱或小窝家具，会带着上面的宠物一起移动。两只同睡时也可以单独抱走一只。
+- 点扣嘚摸头。打开「同桌小屋 → 小铺」选扣嘚，可以喂苹果（1 枚金币）、鸡蛋（2 枚）、面包虫和蓝莓（各 3 枚）、鸡腿（4 枚）或南瓜盅（5 枚）。吃饱后也能喂面包虫和蓝莓。攒满五颗心就会打滚。
 - 扣嘚大部分时间都在睡觉。每次自然醒来，从九段待机动作里轮换一段，活动 6 秒，再慢慢走一小段，白天睡 45 到 65 秒，夜间作息开启后睡 45 到 55 秒。点一下就能叫醒。手动选择「打瞌睡」或「挨着睡」后会一直睡到被叫醒。
 - 在扣嘚的「游戏」里选「出门觅食」，它会走出较近的屏幕边缘，10 分钟后从同一侧回来。中途叫回会放弃收获，走出去之前叫回会直接掉头。
 - 扣嘚散步时会抬头看路，偶尔低头嗅一嗅。开启「减少动态效果」时，自动散步的距离更短、步子更慢。悬浮或选择「待着别动」时，扣嘚会留在原地活动和睡觉。
@@ -95,6 +96,7 @@ python -X utf8 world/test_work.py
 python -X utf8 world/test_guide.py
 python -X utf8 world/test_life.py
 python -X utf8 world/test_furniture.py
+python -X utf8 world/test_sleep.py
 ```
 
 导出后可单独复制 `dist/小小同桌.html` 试玩。双宠交互代码在 `world/`，共用的桌面、精灵图和动画代码在 `pets/`。

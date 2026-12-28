@@ -121,9 +121,19 @@ function makeCompanion(native) {
 
   // 家具用基米的精灵坐标，扣嘚的位置用脚底中心。这里统一转换。
   const scale = () => size/213;
+  function ride(mid,height) {
+    if (drag || journey || away() || pending || visit || hunt.on) return false;
+    x=goal=bound(mid);
+    rise=goalRise=height;
+    perch=dropHeight=dropSpeed=0;
+    actor.style.left=shadow.style.left=x+'px';
+    actor.style.top=shadow.style.top=feetY()+'px';
+    return true;
+  }
   const home = createHome({
     ground, layer:2147483001, roamLimit,
     pet:{
+      el:game,
       get state() {
         return { x:x-121*scale(),perch,rise,scale:scale(),act:mode === 'sleep' ? 'doze' : mode,
           gone:away(), food:!!pending, play:hunt.on };
@@ -140,7 +150,13 @@ function makeCompanion(native) {
         if (mode==='walk') change('front');
         return true;
       },
-      retarget(left) { if (visit) goal = bound(left + 121*scale()); },
+      retarget(left,height,route) {
+        if (!visit || (route && route!==visit)) return;
+        goal=bound(left+121*scale());
+        if (height!=null) goalRise=height;
+        dir=goal>=x?1:-1;
+      },
+      ride(left,height) { return ride(left+121*scale(),height); },
       after(fn) { fn(); },
       set cushion(on) { game.classList.toggle('cushion',on); },
       nap() { change('sleep'); }, steps() { change('sniff'); }, do() { change('idle'); }
@@ -283,6 +299,7 @@ function makeCompanion(native) {
 
   function update(dt) {
     if (journey) return false;
+    if (game.hasAttribute('data-riding')) return true;
     if (away() || focusing()) return true;
     if (visit && Math.hypot(goal-x,goalRise-rise)<1) {
       const v = visit; visit = null; change('front'); v.then(); return true;
@@ -393,14 +410,14 @@ function makeCompanion(native) {
       from=start;
       travel(false);
     },
-    visitToy, backToSpot, toyIdea:()=>home.idea(),
+    visitToy, backToSpot, ride, lift:home.lift, toyIdea:()=>home.idea(),
     get visitingToy() { return !!anchor; },
     get staying() { return staying; },
     get occupied() { return !!anchor || !!visit || home.chasing || !!home.inside; },
     get fish() { return now.fish; }, get playing() { return hunt.on; },
     get traveling() { return !!journey; },
     get speed() { return journey ? 1.65 : hunt.on ? 5 : fast ? 2.4 : 1; },
-    dropped() { anchor=null; returning=false; store('spot',{x:x/w,up:perch}); home.dropped(); }
+    dropped() { anchor=null; returning=false; store('spot',{x:x/w,up:perch}); return home.dropped(); }
   };
 }
 

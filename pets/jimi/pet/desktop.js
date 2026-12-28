@@ -454,8 +454,12 @@ window.startJimiDesktop = function (options = {}) {
   const jimi = window.jimi = createJimi({ ground: BAR, spot, size, roamHeight:options.roamHeight, roamLimit:options.roamLimit, roamTarget:options.roamTarget, readPixels: !!native, ledges: options.ledges || (() => Object.values(wins).filter(w => !w.el.hidden).map(w => w.el.getBoundingClientRect()).map(r => ({ left: r.left, right: r.right, y: r.top }))), onEvent: (e, food) => {
     if (e === 'eat') options.record?.('snackCat');
     if (e === 'teased') options.record?.('tease');
-    if (e === 'lift') { if (food === 'paddle') sound.meow(); return; }
-    if (e === 'put') { home.dropped(); return store.set('jimi-spot', JSON.stringify(jimi.spot)); }
+    if (e === 'lift') { home.lift(); options.lift?.(); if (food === 'paddle') sound.meow(); return; }
+    if (e === 'put') {
+      store.set('jimi-spot', JSON.stringify(jimi.spot));
+      if (!home.dropped()) options.dropped?.();
+      return;
+    }
     if (e === 'face') { if (food === 'meow') sound.meow(); return; }
     if (e === 'pat') sound.purr();
     const fur = now.fur, fish = now.fish, r = care.on(e, food);

@@ -53,6 +53,7 @@ window.koudeHost = {
   // 离线版的图集可能在 startDesk 创建桌面之前就完成解码。
   paused: () => !companion || (desk.menuOpen && !scene && !companion.playing && !companion.traveling),
   interrupt: () => companion.stop(),
+  lift() { companion.lift(); nest.lift('buddy'); },
   event: next => companion?.event(next),
   blocked: () => !companion || !!companion.busy(),
   speed: () => companion.speed,
@@ -73,7 +74,11 @@ window.koudeHost = {
     // 贴贴结束时两只比常规间距更近，扣嘚仍可以向外走。
     return [Math.min(left,x),Math.max(right,x)];
   },
-  dropped() { companion.dropped(); saveNumber('x', x/w); droppedNear = !perch; },
+  dropped() {
+    if (!companion.dropped()) nest.dropped('buddy');
+    saveNumber('x', x/w);
+    droppedNear = !perch && mode!=='sleep';
+  },
   update: updateTogether,
 };
 
@@ -155,7 +160,7 @@ function begin(p) {
     stopScene();
     jimi.do('doze');
     if (p.automatic || p.kind === 'mat') nap(); else change('sleep');
-    if (p.kind==='mat') nest.front('mat',true);
+    if (p.kind==='mat') nest.rest('mat','cat','buddy');
     life.record(p.kind);
     return;
   }
@@ -216,7 +221,7 @@ function updateTogether(dt) {
   const s = jimi.state, distance = x - catMid(s);
   if (droppedNear && !dropHeight) {
     droppedNear = false;
-    if (!s.perch && Math.abs(distance) < size*1.6 && !unavailable(s)) together('hug');
+    if (!s.perch && s.act!=='doze' && mode!=='sleep' && Math.abs(distance) < size*1.6 && !unavailable(s)) together('hug');
   }
   const p = scene;
   if (p) {
@@ -288,6 +293,8 @@ function startDesk(native) {
   desk = startJimiDesktop({
     wallet:deskWallet, work:duties, floating:!!native, native, position:native ? .77 : undefined, roamHeight, roamLimit,
     ledges:() => living?.ledges() || [], record:life.record, roamTarget:avoidSleepingBuddy,
+    lift:() => nest?.lift('cat'),
+    dropped:() => nest?.dropped('cat'),
     napAfter:() => life.night() ? 24 : 60,
     idea:() => living?.catIdea(), avoid:() => life.prefs.avoid,
     economyHelp:`<h3>同桌小屋 · 小铺</h3><ul>
@@ -301,7 +308,7 @@ function startDesk(native) {
       <li>宠物店打工每班 30 分钟，单独上班 7 枚，一起上班 15 枚。每只每天 2 班，提前下班按时间结算。</li>
       <li>出门 10 分钟带回 3～6 枚，集齐 12 件纪念品另得 20 枚。专注 25 分钟得 2 枚。出门和专注每天各可领 3 次。</li></ul>`,
     buddy:pet, album:sharedAlbum, partner:hide => companion.shop(hide), partnerBusy:() => companion?.playing,
-    help:'<h3>基米和扣嘚</h3><ul><li>右键任一宠物或点它的任务栏头像，打开「游戏」可让两只贴贴、传毛线球或挨着睡。打开「表情」或「同桌相册」可以换表情。拖动扣嘚，松手让它悬浮或站到窗口上沿。拖回任务栏就能落地，放到基米身边会贴贴。</li><li>点扣嘚摸头，攒满五颗心就会打滚。右键、长按或点右下角头像可以喂食、散步和叫醒它。小铺先选宠物，再喂食或赚金币。两只共用钱包，各有自己的奖励次数和存档。扣嘚可以找面包虫、出门觅食。右键桌面空白处，选「双宠存档」备份两只宠物和金币。右键任务栏头像可找回、隐藏或管理单宠存档。</li></ul>',
+    help:'<h3>基米和扣嘚</h3><ul><li>右键任一宠物或点它的任务栏头像，打开「游戏」可让两只贴贴、传毛线球或挨着睡。打开「表情」或「同桌相册」可以换表情。拖到高处可以悬浮，拖回任务栏就能落地。两只睡着时拖动不会叫醒，点一下才会醒。拖动正在使用的家具，宠物也会跟着移动。</li><li>点扣嘚摸头，攒满五颗心就会打滚。右键、长按或点右下角头像可以喂食、散步和叫醒它。小铺先选宠物，再喂食或赚金币。两只共用钱包，各有自己的奖励次数和存档。扣嘚可以找面包虫、出门觅食。右键桌面空白处，选「双宠存档」备份两只宠物和金币。右键任务栏头像可找回、隐藏或管理单宠存档。</li></ul>',
     sharedGames:playItems, bookItem,
     openShop:view => book.open('shop',view), hideShop:() => book.close(false),
     showPet:buddy => setHidden(buddy ? 'buddy':'tray', false),

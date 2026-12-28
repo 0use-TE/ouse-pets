@@ -26,13 +26,43 @@ window.createHome = function ({ ground, pet, roamLimit, onMove = () => {}, onUse
     if (route?.k === k) route = null;
     if ((arrived || stopped) && out[k].up) pet.descend?.();
   }
+  // 直接拎宠物时只解除归属，不切换它的动作。搬窝时用临时高度，保留原存档。
+  function lift() {
+    if (inside && pet.el.dataset.riding === inside) delete pet.el.dataset.riding;
+    inside = route = chase = null;
+    pet.cushion = false;
+  }
+  function follow(o) {
+    const k = o.k, high = level(o);
+    const left = k === 'ball' ? aim().x : o.x - KIND[k].mid * pet.state.scale;
+    if (inside === k) {
+      if (pet.ride(left, high)) pet.el.dataset.riding = k;
+    } else if (route?.k === k) pet.retarget(left, high, route.v);
+  }
+  // 前沿只拦截布料和纸板，透明的开口仍可点到窝里的宠物。
+  function lip(c) {
+    const {width:w,height:h} = c, {data} = c.getContext('2d').getImageData(0,0,w,h);
+    const path = ['0 100%'];
+    let last = h;
+    for (let x=0;x<w;x++) {
+      let y=0;
+      while (y<h && !data[(y*w+x)*4+3]) y++;
+      if (y===last) continue;
+      const left=x*100/w+'% ';
+      path.push(left+last*100/h+'%',left+y*100/h+'%');
+      last=y;
+    }
+    path.push('100% '+last*100/h+'%', '100% 100%');
+    c.style.clipPath='polygon('+path.join(',')+')';
+  }
   function show(k, at, up = 0) {
     if (out[k]) return; const K = KIND[k], layers = [T[k].back(), T[k].front?.()].filter(Boolean).map((c, i) => {
       c.dataset.thing = k;
       c.style.cssText = `position:fixed;left:0;bottom:${ground}px;touch-action:none;cursor:grab;z-index:${Z - 20 + i}`; document.body.append(c); return c; });
+    if (layers[1]) lip(layers[1]);
     const o = out[k] = { k, layers, x: clamp(k, (at ?? K.at) * innerWidth), up: roamLimit && Number.isFinite(up) ? up : 0, v: 0 }; let d = null;
     for (const c of layers) {
-      c.addEventListener('pointerdown', e => {
+      c.onpointerdown = e => {
         if (e.button || d) return;
         e.preventDefault();
         d = { id:e.pointerId, x:e.clientX, y:e.clientY, from:o.x, up:o.up, level:level(o),
@@ -40,16 +70,15 @@ window.createHome = function ({ ground, pet, roamLimit, onMove = () => {}, onUse
         c.setPointerCapture(e.pointerId);
         addEventListener('blur', cancel);
         addEventListener('keydown', cancel, true);
-      });
+      };
       c.addEventListener('pointermove', e => {
         if (!d || d.id !== e.pointerId) return;
         if (!d.moved) {
           if (Math.hypot(e.clientX - d.x, roamLimit ? e.clientY - d.y : 0) <= 4) return;
           d.moved = true;
-          detach(k);
           o.moving = true;
           // 猫窝和纸箱由两层画布组成，拖动时一起置顶。
-          for (const layer of layers) layer.setAttribute('data-carried','');
+          layers.forEach((layer,i) => layer.setAttribute('data-carried', i ? 'front' : ''));
         }
         o.v = k === 'ball' ? (e.clientX - d.px) / Math.max(8, e.timeStamp - d.t) * 1000 : 0;
         d.px = e.clientX; d.t = e.timeStamp;
@@ -60,6 +89,7 @@ window.createHome = function ({ ground, pet, roamLimit, onMove = () => {}, onUse
           if (o.up) o.v = 0;
         }
         place(o);
+        follow(o);
       });
       const cancel = e => {
         if (!d || (e.type==='keydown' && e.key!=='Escape')) return;
@@ -74,15 +104,14 @@ window.createHome = function ({ ground, pet, roamLimit, onMove = () => {}, onUse
         removeEventListener('keydown', cancel, true);
         const {moved,from,up} = d;
         d = null;
+        if (moved && e.type !== 'pointerup') { o.x = from; o.up = up; o.v = 0; place(o); follow(o); }
+        if (moved && pet.el.dataset.riding === k) delete pet.el.dataset.riding;
         o.moving = false;
         for (const layer of layers) layer.removeAttribute('data-carried');
-        if (e.type !== 'pointerup') {
-          if (moved) { o.x = from; o.up = up; o.v = 0; place(o); }
-          return;
-        }
+        if (e.type !== 'pointerup') return;
         if (moved) {
           onMove(k, o.x / innerWidth, o.up);
-          if (k === 'ball' && Math.abs(o.v) > 120) use(k, true);
+          if (k === 'ball' && !chase && Math.abs(o.v) > 120) use(k, true);
         } else {
           if (k === 'ball') o.v = (o.x > e.clientX ? 1 : -1) * 520;
           use(k, true);
@@ -106,7 +135,7 @@ window.createHome = function ({ ground, pet, roamLimit, onMove = () => {}, onUse
     chase = null; return visit(k, { x: o.x - KIND[k].mid * s.scale, perch: 0, dir: 1, nap: k === 'bed', then() {
       if (stillWanted && !stillWanted()) return false; // 走到窝前，专注可能已结束
       const now = pet.state; if (!out[k] || Math.abs((now.rise || 0)-level(o)) > 2 || Math.abs(now.x + KIND[k].mid * now.scale - out[k].x) > 24) return false; // 半路被挪走了
-      inside = k; onUse(k); if (k === 'bed') return pet.nap();
+      inside = k; onUse(k); if (out[k].moving) follow(out[k]); if (k === 'bed') return pet.nap();
       const looks = [['left', 1100], ['right', 1100], ['up', 900], ['wink', 700], ['smug', 1300], ['bleh', 700], ['big', 900]].sort(() => Math.random() - .5).slice(0, 4); pet.steps([['happy', 1400], ...looks, ['happy', 1600]]);
     } });
   }
@@ -122,9 +151,19 @@ window.createHome = function ({ ground, pet, roamLimit, onMove = () => {}, onUse
     const s = pet.state;
     for (const k of ['bed','box']) {
       const o = out[k];
-      if (!o || (level(o) ? Math.abs(s.perch-level(o)) > 30 : s.perch)) continue;
-      if (Math.abs(s.x + KIND[k].mid * s.scale - o.x) < 60) { pet.after(() => use(k,true)); return; }
+      if (!o) continue;
+      if (s.act === 'doze') {
+        // 已经睡着的宠物放回窝里，直接落座，不再让它起身走一遍。
+        if (Math.abs(s.perch-level(o)) > 10*px()) continue;
+        const left=o.x-KIND[k].mid*s.scale;
+        if (Math.abs(s.x-left)>wide(k)*.28 || !pet.ride(left,level(o))) continue;
+        inside=k; pet.cushion=k==='bed'; place(o);
+        return true;
+      }
+      if (level(o) ? Math.abs(s.perch-level(o)) > 30 : s.perch) continue;
+      if (Math.abs(s.x + KIND[k].mid * s.scale - o.x) < 60) { pet.after(() => use(k,true)); return true; }
     }
+    return false;
   }
 
   function tick(t) {
@@ -145,7 +184,7 @@ window.createHome = function ({ ground, pet, roamLimit, onMove = () => {}, onUse
     viewport = innerWidth;
   });
   return {
-    show, hide, use, dropped, get inside() { return inside; }, get chasing() { return !!chase; }, at: k => out[k]?.x, stop() { chase = null; },
+    show, hide, use, dropped, lift, get inside() { return inside; }, get chasing() { return !!chase; }, at: k => out[k]?.x, stop() { chase = null; },
     bed: () => !!out.bed && use('bed'),
     idea() { const t = performance.now(); if (t < coolAt || inside) return false; const has = ['ball', 'box'].filter(k => out[k]); if (!has.length || Math.random() > .3) return false; coolAt = t + rand(60, 150) * 1000; return use(has[Math.floor(Math.random() * has.length)]); },
   };

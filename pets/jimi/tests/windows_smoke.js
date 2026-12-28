@@ -231,14 +231,43 @@
         assert(layer(jimi.el)===catLayer && !q('[data-carried]'),'leftover drag layer');
       }
       await report({stage:'pickup',moves:seen});
+      // 两只进入睡姿后先拖再点，检查各自的点击阈值、置顶、松手和醒来动作。
+      jimi.do('doze');change('sleep');
+      await until(()=>jimi.state.frame>=14 && q('#reaction svg.zzz'),'sleep poses');
+      const zz=q('#reaction svg.zzz').getBoundingClientRect();
+      assert(zz.width>=30 && zz.top>=0 && zz.bottom<feetY()-size*.7,'sleep mark clipped');
+      const asleep=()=>jimi.state.act==='doze' && jimi.state.frame<46 && mode==='sleep';
+      for (const cat of [true,false]) {
+        const sprite=cat?c:buddy, root=cat?jimi.el:game;
+        const mid=cat?catMid(jimi.state):x, top=cat?jimi.state.y:feetY();
+        const py=cat?top+155*jimi.state.scale:top-size*.36;
+        const send=(type,dy)=>cat?pointer(type,mid,py+dy):moveBuddy(type,dy);
+        sprite.setPointerCapture=()=>{};
+        try {send('pointerdown',0);} finally {delete sprite.setPointerCapture;}
+        send('pointermove',-55);
+        await pause(100);
+        assert(asleep() && root.hasAttribute('data-carried'),'sleep interrupted on drag');
+        send('pointerup',-55);
+        await pause(100);
+        assert(asleep() && !q('[data-carried]') && (cat?jimi.state.y:feetY())<top-20,'sleep interrupted on drop');
+      }
+      c.setPointerCapture=()=>{};
+      try {pointer('pointerdown',catMid(jimi.state),jimi.state.y+150*jimi.state.scale);}
+      finally {delete c.setPointerCapture;}
+      pointer('pointerup',catMid(jimi.state),jimi.state.y+150*jimi.state.scale);
+      assert(jimi.state.frame>=46 && mode==='sleep','cat click did not wake only cat');
+      moveBuddy('pointerdown',0);moveBuddy('pointerup',0);
+      assert(mode==='front' && !q('.zzz'),'buddy click did not wake');
+      await until(()=>jimi.state.act==='idle','cat did not finish waking');
+      await report({stage:'sleep-drag',width:zz.width});
       // 快照隔离，测试余额只用于检查跑轮的点击区域。空洞要能点击后面的桌面。
       deskWallet.earn(1);
       assert(nest.toggle('wheel') && coins()===0,'wheel purchase');
       const wheel=q('[data-furniture=wheel] canvas'), holder=wheel.parentElement;
       const beforeDrag=wheel.getBoundingClientRect(), offset=Math.min(245,Math.round(innerHeight*.27));
-      const moveItem=(type,dy)=>wheel.dispatchEvent(new PointerEvent(type,{
-        pointerId:74,bubbles:true,pointerType:'mouse',clientX:beforeDrag.left+beforeDrag.width*.5,
-        clientY:beforeDrag.bottom-10+dy,buttons:type==='pointerup'?0:1,
+      const moveItem=(type,dy,target=wheel,r=beforeDrag)=>target.dispatchEvent(new PointerEvent(type,{
+        pointerId:74,bubbles:true,pointerType:'mouse',clientX:r.left+r.width*.5,
+        clientY:r.bottom-10+dy,buttons:type==='pointerup'?0:1,
       }));
       holder.setPointerCapture=()=>{};
       try {moveItem('pointerdown',0);} finally {delete holder.setPointerCapture;}
@@ -277,6 +306,18 @@
       const departure=route();
       try {
         await until(()=>nest.running,'reached wheel');
+        const running=q('[data-furniture=wheel] canvas'), baseRect=running.getBoundingClientRect(), high=rise;
+        running.parentElement.setPointerCapture=()=>{};
+        try {moveItem('pointerdown',0,running,baseRect);} finally {delete running.parentElement.setPointerCapture;}
+        moveItem('pointermove',45,running,baseRect);
+        await pause(120);
+        const lip=q('[data-front=wheel]');
+        assert(nest.running && game.dataset.riding==='wheel' && Math.abs(rise+45-high)<1 &&
+          Math.abs(rise-nest.seat('wheel'))<1 && layer(lip)>layer(game) && layer(game)>layer(running.parentElement),
+          'wheel left buddy behind');
+        moveItem('pointerup',45,running,baseRect);
+        assert(nest.running && !q('[data-carried],[data-riding]') && !coins(),'wheel drag cancelled play');
+        await report({stage:'wheel-carry',height:rise});
         await until(()=>!companion.visitingToy && mode!=='walk','wheel return',9500);
       } catch (err) {
         await report({stage:'wheel-timeout',departure,current:route()});

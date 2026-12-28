@@ -97,6 +97,10 @@ function updateMenu(next){
   for(const b of buttons)b.classList.toggle('active',b.dataset.action===selected);
   $('[data-action=sleep] span').textContent=next==='sleep'?'叫醒':'睡觉';
 }
+// 用同一条折线画出由小到大的三个 Z，透明桌面上不依赖字体和文字阴影。
+const dreams='<svg class="zzz" aria-hidden="true" viewBox="0 0 38 25" fill="none" stroke-linecap="round" stroke-linejoin="round">'+
+  ['M2 17h5l-5 6h5','M13 10h7l-7 8h7','M26 2h10L26 13h10'].map((d,i)=>
+    `<path d="${d}" stroke="#17121a" stroke-width="${3.7+i*.45}"/><path d="${d}" stroke="#fff" stroke-width="${1.2+i*.45}"/>`).join('')+'</svg>';
 function change(next,face){
   if(full&&next!=='roll'&&next!=='emote'){likes=0;full=false;hearts()}
   if(next==='idle')nextIdle();
@@ -113,7 +117,7 @@ function change(next,face){
   if(!host&&next!=='emote')updateMenu(next);
 
   marker.hidden=true;food.hidden=!['feed','eat'].includes(next);
-  $('#reaction').innerHTML=next==='sleep'?'<i class="zzz">z Z</i>':
+  $('#reaction').innerHTML=next==='sleep'?dreams:
     ['pat','eat','roll'].includes(next)?'<i>'+icon('heart')+'</i>':'';
   if(next==='eat'||next==='pat'&&!host?.social?.()){reward();sfx()}
   if(next==='roll')sfx(360,1120);
@@ -170,7 +174,7 @@ function update(dt){
     dropHeight=reduced.matches?0:Math.max(0,dropHeight-dropSpeed*dt);
     if(dropHeight>0)return;
   }
-  age+=dt;
+  if(!game.hasAttribute('data-riding'))age+=dt;
   const held=host?.update(dt);
   if(napDuration && age>=napDuration && !held)return change('idle');
   if(mode==='idle'&&age>=idle.duration){
@@ -293,6 +297,10 @@ function drawKoudeStride(ctx,phase,up,step,liftSize){
 function draw(t){
   const carrying=drag?.dragging;
   const floor=feetY(), top=carrying?heldY():Math.max(Math.min(base,size*.9),floor-dropHeight);
+  if(mode==='sleep'){
+    const side=top<size*1.55 ? (x<w/2?'right':'left') : '';
+    if(actor.dataset.dream!==side)actor.dataset.dream=side;
+  }
   actor.style.left=shadow.style.left=x+'px';actor.style.top=top+'px';
   shadow.style.top=marker.style.top=floor+'px';
   food.style.top=(mode==='feed'?Math.max(Math.min(base,size*.9),base-perch-goalRise):floor)+'px';
@@ -343,7 +351,7 @@ function draw(t){
   shadow.style.width=size*(pose==='ball'?.6:pose==='sniff'?.62:pose==='front'?.72:.88)+'px';
   ctx.clearRect(0,0,520,420);ctx.save();ctx.imageSmoothingEnabled=false;
   ctx.translate(260,418-jump);ctx.scale(dir,1);
-  const breath=pose==='sleep' ? Math.round((1-Math.cos(age*1.35))*(reduced.matches?3:5))
+  const breath=pose==='sleep' ? Math.round((1-Math.cos(t*1.35))*(reduced.matches?3:5))
     : reduced.matches?0:Math.round(Math.sin(t*3.7)*3);
   let dh=Math.round(dw*sh/sw)+breath;
   if(pose==='ball'){
@@ -392,7 +400,7 @@ function loop(ms){
   draw(ms/1000);
 }
 pet.addEventListener('pointerdown',e=>{
-  if(e.button!==0||drag||host?.blocked())return;
+  if(e.button!==0||drag||host?.blocked()||game.hasAttribute('data-riding'))return;
   if(e.isTrusted)pet.setPointerCapture(e.pointerId);
   host?.interrupt();
   if(e.pointerType!=='mouse')holdMenu(e,true);
@@ -402,7 +410,10 @@ pet.addEventListener('pointerdown',e=>{
 pet.addEventListener('pointermove',e=>{
   if(!drag||drag.id!==e.pointerId)return;
   if(!drag.dragging&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>6){
-    cancelHold();drag.dragging=true;change('held');sfx(400,620);
+    cancelHold();drag.dragging=true;
+    host?.lift();
+    if(mode==='sleep')game.setAttribute('data-carried','');
+    else {change('held');sfx(400,620)}
   }
   if(drag.dragging){x=bound(e.clientX-drag.offset);drag.y=e.clientY}
 });
@@ -415,8 +426,9 @@ function release(e){
     settle();
   }
   drag=null;
+  game.removeAttribute('data-carried');
   if(lifted||e.type!=='pointerup'){
-    change(lifted&&perch?'idle':'front');
+    if(mode!=='sleep')change(lifted&&perch?'idle':'front');
     if(lifted){
       if(host)host.dropped();
       else store.write('spot',JSON.stringify({x:x/w,up:perch}));
@@ -432,7 +444,7 @@ document.addEventListener('keydown',e=>{
   if(buttons.length>=6&&e.key>='1'&&e.key<='6'&&e.key.length===1)act(buttons[Number(e.key)-1].dataset.action);
   if(e.key==='ArrowLeft'||e.key==='ArrowRight')go(x+(e.key==='ArrowLeft'?-1:1)*size);
   if((e.key===' '&&!e.target.closest('button'))||(e.key==='Enter'&&e.target===pet)){
-    e.preventDefault();if(!e.repeat)act('pat');
+    e.preventDefault();if(!e.repeat)act(mode==='sleep'?'front':'pat');
   }
 });
 window.addEventListener('resize',resize);

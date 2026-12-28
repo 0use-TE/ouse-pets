@@ -4,6 +4,8 @@
 #game #pet { -webkit-touch-callout:none; }
 /* 只在拎起时覆盖精灵和家具原来的内联层级。落地后保留各自的前后景，菜单始终在上。 */
 body > [data-carried] { z-index:2147483490 !important; }
+body > [data-riding] { z-index:2147483491 !important; }
+body > [data-carried=front] { z-index:2147483492 !important; }
 #game.cushion #animal[data-mode=sleep] { margin-top:calc(var(--size) * -.17); }
 #game.cushion #shadow { visibility:hidden; }
 #bar #tray canvas, #bar #portrait { width:24px; height:24px; object-fit:contain; }

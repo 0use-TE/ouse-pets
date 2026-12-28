@@ -314,7 +314,8 @@ window.createDeskLiving = function(life, nest, native) {
   addEventListener('pointermove',react);
   addEventListener('pointerdown',e => {
     dismiss();
-    if (!e.target?.closest?.('[data-furniture]')) interrupt();
+    if (nest.grabThrough(e)) return;
+    if (!e.target?.closest?.('[data-furniture],[data-thing],[data-good]')) interrupt();
     if (!e.target?.closest?.('[data-book]')) leaveEdge(false);
   }, true);
   addEventListener('resize',() => { dismiss(); interrupt(); leaveEdge(false); });

@@ -2,6 +2,8 @@ use super::*;
 use serde_json::{json, Value};
 use std::{fs, path::PathBuf};
 
+const PREVIOUS: &str = "1.0.1";
+
 // 使用正式配置中的公钥和地址。测试版本只影响内存中的模拟应用。
 fn app(version: &str) -> tauri::App<tauri::test::MockRuntime> {
     let config: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
@@ -54,13 +56,13 @@ fn auto_opt_out_allows_manual_checks_but_never_duplicates_downloads() {
 
 #[test]
 fn current_and_older_releases_are_ignored() {
-    let app = app("1.0.1");
+    let app = app(CURRENT);
     let updater = app
         .updater_builder()
         .target(Package::Installed.platform())
         .build()
         .unwrap();
-    for version in ["1.0.1", "1.0.0"] {
+    for version in [CURRENT, PREVIOUS, "1.0.0"] {
         let release = json!({"version":version, "platforms":{}});
         assert!(updater.restore_update(release).unwrap().is_none());
     }
@@ -97,7 +99,7 @@ fn verify_local_release() {
     let folder = release_path();
     let manifest: Value =
         serde_json::from_slice(&fs::read(folder.join("latest.json")).unwrap()).unwrap();
-    let app = app("0.0.0");
+    let app = app(PREVIOUS);
     for package in [Package::Installed, Package::Portable] {
         let updater = app
             .updater_builder()
@@ -119,7 +121,7 @@ fn verify_local_release() {
 #[test]
 #[ignore = "downloads the published GitHub release"]
 fn verify_github_release() {
-    let previous = app("1.0.0");
+    let previous = app(PREVIOUS);
     let current = app(CURRENT);
     tauri::async_runtime::block_on(async {
         for package in [Package::Installed, Package::Portable] {

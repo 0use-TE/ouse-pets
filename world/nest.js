@@ -78,15 +78,16 @@ window.createDeskNest = function(life) {
     const limit=Math.max(0,base-Math.max(height(k),step(k)+head)-4);
     return {left:snap(clamp(mid-wide/2,3,w-wide-3)),wide,up:snap(clamp(up,0,limit))};
   }
-  const seat=k=>bounds(k).up+step(k);
-  const position=k=>{const b=bounds(k);return b.left+b.wide/2;};
+  const location=k=>grip?.k===k && grip.next || bounds(k);
+  const seat=k=>location(k).up+step(k);
+  const position=k=>{const b=location(k);return b.left+b.wide/2;};
   function paint(el,b) {
     el.style.left=b.left+'px';
     el.style.width=b.wide+'px';
     el.style.bottom='calc(var(--bar) + '+b.up+'px)';
   }
   function layout(k) {
-    const o=objects.get(k), b=bounds(k);
+    const o=objects.get(k), b=location(k);
     for(const el of [o.el,o.front])if(el)paint(el,b);
   }
   // 单独的前沿只遮住脚下的一小段，不遮挡点击，也不参与 Windows 命中测试。
@@ -94,15 +95,45 @@ window.createDeskNest = function(life) {
     const o=objects.get(k);
     if (!o || !specs[k].front || !!o.front===on) return;
     if (!on) {o.front.remove();o.front=null;return;}
-    if (k==='bedroll' || k==='mat') {o.buddy=true; o.cat=k==='mat';}
     const src=get(k,0,true);
     const lip=o.front=src.cloneNode();
     lip.className='px furniture-front';lip.dataset.front=k;
+    if (grip?.k===k && grip.el) lip.dataset.carried='front';
     lip.style.pointerEvents='none';lip.setAttribute('aria-hidden','true');
     lip.getContext('2d').drawImage(src,0,0);
     o.el.after(lip);layout(k);
+    if (grip?.k===k && grip.next) moveGroup(grip,grip.next);
   }
-  // 拖走垫子、收起睡袋或自然醒来时，分别解除两只的临时落脚点。
+  function rest(k,...owners) {
+    const o=objects.get(k);
+    for(const owner of owners)o[owner]=true;
+    front(k,true);
+  }
+  // 只有实际把睡宠放到软垫或睡袋里才建立归属，路过或紧挨着都不算。
+  function dropped(owner) {
+    const s=jimi.state, cat=owner==='cat';
+    if (cat ? s.act!=='doze' : mode!=='sleep') return;
+    const mid=cat?catMid(s):x, up=cat?s.perch:perch;
+    for(const k of cat?['mat']:['bedroll','mat']) {
+      if (!objects.has(k) || Math.abs(up-seat(k))>size*.32) continue;
+      const center=position(k), local=mid-center;
+      if (Math.abs(local)>width(k)/2-(cat ? .83 : .39)*size) continue;
+      const at=k==='bedroll'?center:mid;
+      if (cat ? jimi.ride(at-JIMI_SPRITES.w*s.scale/2,seat(k)) : companion.ride(at,seat(k))) {
+        rest(k,owner);
+        return;
+      }
+    }
+  }
+  // 单独拖走其中一只时，另一只仍然留在原来的软垫上。
+  function lift(owner) {
+    for (const [k,o] of objects) {
+      if (!o[owner]) continue;
+      o[owner]=false;
+      if (!o.cat && !o.buddy) front(k,false);
+    }
+  }
+  // 收起睡袋或自然醒来时，分别解除两只的临时落脚点。
   // 新指令已经接管移动或主人把它拎到高处时，不再修改目的地。
   function leaveBed(k,force=false) {
     const o=objects.get(k);
@@ -143,6 +174,77 @@ window.createDeskNest = function(life) {
     show(k);layout(k);
     return true;
   }
+  // 记住相对于家具中心的距离。根据归属判断乘客，不能把附近路过的宠物一起带走。
+  function passengers(k,o) {
+    const a=active?.k===k ? active : null;
+    const pair=k==='mat' && scene?.kind==='mat' ? scene : null;
+    const mid=position(k), s=jimi.state, half=JIMI_SPRITES.w*s.scale/2;
+    const cat=pair?.cat ?? (a && !a.buddy && !a.ready ? a.v.x+half : catMid(s));
+    const buddy=pair?.buddy ?? (a?.buddy && !a.ready ? goal : x);
+    const riders={min:0,max:w};
+    if (pair || (o.cat && s.act==='doze') || (a && !a.buddy)) {
+      riders.cat=cat-mid;
+      riders.min=half-riders.cat;
+      riders.max=w-half-riders.cat;
+    }
+    if (pair || (o.buddy && mode==='sleep') || a?.buddy) {
+      riders.buddy=buddy-mid;
+      riders.min=Math.max(riders.min,size*.54-riders.buddy);
+      riders.max=Math.min(riders.max,w-size*.54-riders.buddy);
+    }
+    return riders;
+  }
+  function moveGroup(g,b) {
+    const {k,riders}=g,o=objects.get(k);
+    if(!o || !riders)return;
+    const a=active?.k===k ? active : null;
+    const pair=k==='mat' && scene?.kind==='mat' ? scene : null;
+    const mid=b.left+b.wide/2,level=b.up+step(k);
+    if(o.front)paint(o.front,b);
+    if(a)a.mid=mid;
+    if(pair)pair.level=level;
+    // 到达前移动目标，到达后只平移落脚点，不重放动作或重复结算。
+    if(riders.cat!=null && (pair || o.cat || a && !a.buddy)) {
+      const center=mid+riders.cat,left=center-JIMI_SPRITES.w*jimi.state.scale/2;
+      if(pair)pair.cat=center;
+      if((pair && !pair.ready) || (a && !a.ready)) jimi.retarget(left,level,pair?.visit || a?.v);
+      else if(jimi.ride(left,level)) jimi.el.dataset.riding=k;
+    }
+    if(riders.buddy!=null && (pair || o.buddy || a?.buddy)) {
+      const center=mid+riders.buddy;
+      if(pair)pair.buddy=center;
+      if((pair && mode==='walk') || (a && !a.ready)) {
+        if(mode==='front')change('walk');
+        goal=bound(center);goalRise=level;dir=goal>=x?1:-1;
+      } else if(companion.ride(center,level)) game.dataset.riding=k;
+    }
+  }
+  // Windows 按所有实色像素的并集接收点击，但 WebView 先命中最上方的矩形画布。
+  // 拿到家具边沿或穿过宠物画布的空白时，让家具本身捕获后续的指针事件。
+  function grabThrough(e) {
+    if (e.button || e.ctrlKey || grip || drag) return false;
+    const sprite=e.target===pet ? pet : jimi.el.contains(e.target) ? jimi.el.querySelector('canvas') : null;
+    if (!sprite) return false;
+    const {clientX:px,clientY:py}=e;
+    const item=document.elementsFromPoint(px,py).find(el=>el.matches('canvas[data-thing],.desk-furniture canvas'));
+    if (!item) return false;
+    const handle=item.closest('[data-furniture]') || item;
+    function solid(canvas) {
+      if (!canvas) return false;
+      const r=canvas.getBoundingClientRect();
+      const x=Math.floor((px-r.left)*canvas.width/r.width), y=Math.floor((py-r.top)*canvas.height/r.height);
+      try { return canvas.getContext('2d').getImageData(x,y,1,1).data[3]>86; }
+      catch (error) {
+        // 直接打开未打包的 file 页面时，浏览器不允许读取外部精灵图。沿用宠物原有的命中区。
+        if (error.name!=='SecurityError') throw error;
+        return canvas===pet || e.target!==sprite;
+      }
+    }
+    if (!solid(objects.get(handle.dataset.furniture)?.front) && (solid(sprite) || !solid(item))) return false;
+    e.stopPropagation();
+    handle.onpointerdown(e);
+    return true;
+  }
   // 桌上挪动保留抓取点，从小窝拖出则让实物跟着指针。松手前只改画面。
   function draggable(k,handle,card) {
     handle.onpointerdown=e=>{
@@ -158,8 +260,12 @@ window.createDeskNest = function(life) {
       const dx=e.clientX-g.x,dy=e.clientY-g.y;
       if(!g.el) {
         if(Math.hypot(dx,dy)<(card?9:4))return;
-        detach(k);
-        g.el=objects.get(k)?.el;
+        const o=objects.get(k);
+        g.el=o?.el;
+        if(o){
+          g.riders=passengers(k,o);
+          if(o.front)o.front.dataset.carried='front';
+        }
         if(!g.el) {
           g.el=deskPicture(k);
           g.el.classList.add('furniture-preview');
@@ -169,8 +275,10 @@ window.createDeskNest = function(life) {
         card?.begin();
       }
       const up=card?base-e.clientY-height(k)/2:g.up-dy;
-      g.next=bounds(k,card?e.clientX:g.mid+dx,up<10?0:up);
+      const mid=card?e.clientX:g.mid+dx;
+      g.next=bounds(k,g.riders?clamp(mid,g.riders.min,g.riders.max):mid,up<10?0:up);
       paint(g.el,g.next);
+      moveGroup(g,g.next);
     };
     handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=e=>{
       if(grip?.handle!==handle || grip.id!==e.pointerId)return;
@@ -190,7 +298,9 @@ window.createDeskNest = function(life) {
     el.removeAttribute('data-carried');
     if(!objects.has(k))el.remove();
     const placed=commit ? placeAt(k,g.next) : null;
-    if(!placed && objects.has(k))layout(k);
+    if(!placed && objects.has(k)) {layout(k);moveGroup(g,bounds(k));}
+    objects.get(k)?.front?.removeAttribute('data-carried');
+    for(const pet of [jimi.el,game])if(pet.dataset.riding===k)delete pet.dataset.riding;
     card?.end(placed);
   }
   addEventListener('blur',()=>release(false));
@@ -311,10 +421,11 @@ window.createDeskNest = function(life) {
     life.record(k);
     if (a.buddy) {
       if (k==='wheel') {change('walk');dir=1;a.startPhase=phase;front(k,true);}
-      else if (k==='bedroll') {nap();front(k,true);}
+      else if (k==='bedroll') {nap();rest(k,'buddy');}
       else {dir=a.side;change('sniff');}
     } else if(k==='post') jimi.do('hop');
     else jimi.emote(k==='tree'?'shades':'lick',k==='tree'?5500:1800);
+    if (!o.front && grip?.k===k && grip.next) moveGroup(grip,grip.next);
   }
   function update(dt) {
     const s=jimi.state;
@@ -334,7 +445,7 @@ window.createDeskNest = function(life) {
       x=goal;rise=goalRise;
       arrive(a);
     }
-    a.time+=dt;
+    if (grip?.k!==k || !grip.el) a.time+=dt;
     if (k==='wheel') {
       if (mode!=='walk') {stop();return null;}
       phase+=dt*13;
@@ -362,5 +473,5 @@ window.createDeskNest = function(life) {
   }
   for(const [key,item] of Object.entries(room))if(item.on)show(key);
   addEventListener('resize',()=>{release(false);stop();for(const k of objects.keys()){leaveBed(k,true);layout(k);}});
-  return {picture:deskPicture, toggle, use, stop, update, idea, seat, front, draggable, cancelCard(){if(grip?.card)release(false);}, get running(){return active?.k==='wheel' && active.ready;}, get busy(){return busy();}};
+  return {picture:deskPicture, toggle, use, stop, update, idea, seat, rest, lift, dropped, grabThrough, draggable, cancelCard(){if(grip?.card)release(false);}, get running(){return active?.k==='wheel' && active.ready;}, get busy(){return busy();}};
 };

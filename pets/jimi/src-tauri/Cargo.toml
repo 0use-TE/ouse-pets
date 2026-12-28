@@ -1,6 +1,6 @@
 [package]
 name = "jimi-pet"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2021"
 authors = ["0use-TE"]
 description = "小小同桌 · 基米和扣嘚的 Windows 像素桌宠"
