@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "identifier": "net.0use.jimi.pet",
   "productName": "小小同桌",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "build": {
     "beforeDevCommand": "node tools/build.mjs windows",
     "beforeBuildCommand": "node tools/build.mjs windows",

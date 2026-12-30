@@ -150,8 +150,9 @@ function closeMenus(){
 }
 function popup(el,px,py){
   closeMenus();menuX=px;el.hidden=false;
-  if(el===petMenu)tray.classList.add('active');
   if(el===petMenu){
+    tray.classList.add('active');
+    $('[data-action=jump]').hidden=!perch&&!rise;
     const right=x+size*.57, left=x-size*.57-el.offsetWidth;
     if(right+el.offsetWidth<w-6)px=right;
     else if(left>=6)px=left;
@@ -187,7 +188,7 @@ game.oncontextmenu=e=>{
 };
 tray.onclick=()=>petMenu.hidden?popup(petMenu,w,base):closeMenus();
 for(const menu of [petMenu,deskMenu])menu.onclick=e=>{if(e.target.closest('button'))closeMenus()};
-$('#come').onclick=()=>{go(menuX);marker.hidden=false};
+$('#come').onclick=()=>{descend();go(menuX);marker.hidden=false};
 $('#drop').onclick=()=>{
   food.innerHTML=icon('apple');
   const side=menuX>=x?1:-1;

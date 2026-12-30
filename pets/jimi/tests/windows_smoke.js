@@ -349,6 +349,24 @@
       await until(()=>!companion.traveling && !jimi.state.gone,'back from work',12000);
       assert(coins()===beforePay+17 && companion.snapshot().trips===trips && Math.abs(x-start)<1 && perch===90,'work duplicate or wrong spot');
       await report({stage:'pet-shop-shift',paid:coins()-beforePay});
+      // 原生窗口可能只收到右键按下。纸箱两层应一起收起，扣嘚可直接跳下。
+      const choose = text => {
+        const button=[...document.querySelectorAll('.menu button')].find(b=>b.textContent.includes(text));
+        assert(button,'missing menu item '+text);
+        button.click();
+      };
+      jimiHome.show('box',.45,.25);
+      const box='canvas[data-thing=box]';
+      assert(count(box)===2,'missing box layer');
+      q(box).dispatchEvent(new PointerEvent('pointerdown',{button:2,bubbles:true,cancelable:true}));
+      choose('收起来');
+      assert(!q(box),'box not removed');
+      buddy.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+      choose('动作'); choose('跳到地上');
+      assert(!perch && (reduced.matches || dropHeight>0),'missing jump');
+      await until(()=>!dropHeight && Math.abs(buddy.getBoundingClientRect().bottom-base)<2,'jump landing');
+      assert(Math.abs(x-start)<1 && !JSON.parse(localStorage['koude-spot']).up,'changed jump position');
+      await report({stage:'box-and-jump'});
       await report({done:true,stage:'finished'});
       return;
     }

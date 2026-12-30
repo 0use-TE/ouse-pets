@@ -219,6 +219,17 @@ window.startJimiDesktop = function (options = {}) {
     }
     el.focus({ preventScroll: true });
   }
+  // 让同桌和基米共用菜单的定位、键盘导航和关闭逻辑。
+  function menuAt(items, anchor, name, beside = false) {
+    openMenu(items, m => {
+      const r = anchor.getBoundingClientRect();
+      if (beside && options.buddy) return besidePets(m, anchor);
+      const above = !name && anchor.closest('#bar') ? innerHeight - BAR - 116 : r.top;
+      at(m, r.left + (r.width - m.offsetWidth) / 2, above - m.offsetHeight - 6);
+    });
+    root.target = anchor;
+    if (name) root.el.setAttribute('aria-label', name);
+  }
   function roomFor(it) {
     const r = root.el.getBoundingClientRect(), left = r.left - menuEdge + join, right = innerWidth - menuEdge - r.right + join;
     const width = it.wide ? faceWidth : r.width;
@@ -332,6 +343,12 @@ window.startJimiDesktop = function (options = {}) {
   let put = { on: {}, at: {}, sound: false }; try { const o = JSON.parse(store.get('jimi-home')); if (o?.on && o.at) put = o; } catch {}
   const savePut = () => store.set('jimi-home', JSON.stringify(put));
   function placeThing(k, on) { put.on[k] = on; savePut(); on ? home.show(k, put.at[k], put.up?.[k]) : home.hide(k); }
+  function thingMenu(el, ownerHome, remove) {
+    if (root?.target === el) return; // 右键按下时已打开，忽略随后到达的 contextmenu。
+    const [k, name] = GOODS.find(([key]) => key === el.dataset.thing);
+    menuAt([{ name:'使用'+name, run:() => ownerHome.use(k, true) },
+      { name:'收起来', run:() => remove(k) }], el, '家具菜单');
+  }
   function thing([k, , price]) {
     if (now.own[k]) return placeThing(k, !put.on[k]);
     if (!care.get(k, price)) { if (jimi.emote('pity', 2400)) { cry('sad'); pop([currencyIcon(), `${now.fish}/${price}`]); } return; }
@@ -477,6 +494,7 @@ window.startJimiDesktop = function (options = {}) {
   sound.on = put.sound;
   const home = window.jimiHome = createHome({
     ground: BAR, pet: jimi, roamLimit: options.roamLimit,
+    onMenu: el => thingMenu(el, home, k => placeThing(k, false)),
     onMove(k, at, up) {
       put.at[k] = at;
       if (options.roamLimit) (put.up ??= {})[k] = up;
@@ -527,17 +545,7 @@ window.startJimiDesktop = function (options = {}) {
   return {
     jimi, sound, mountShop, refreshShop: () => shop?.update(), renderStats, goodsMenu, openShop, petMenu, closeMenu, snapshot,
     feed: (x,height) => feed(x,undefined,height),
-    // 让同桌和基米共用菜单的定位、键盘导航和关闭逻辑。
-    menuAt(items, anchor, name, beside = false) {
-      openMenu(items, m => {
-        const r = anchor.getBoundingClientRect();
-        if (beside && options.buddy) return besidePets(m, anchor);
-        const above = !name && anchor.closest('#bar') ? innerHeight - BAR - 116 : r.top;
-        at(m, r.left + (r.width - m.offsetWidth) / 2, above - m.offsetHeight - 6);
-      });
-      root.target = anchor;
-      if (name) root.el.setAttribute('aria-label', name);
-    },
+    menuAt, thingMenu,
     get focusing() { return focusing(); },
     get menuOpen() { return !!root; },
     get hunting() { return hunt.on; },

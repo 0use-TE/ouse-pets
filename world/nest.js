@@ -222,7 +222,7 @@ window.createDeskNest = function(life) {
   // Windows 按所有实色像素的并集接收点击，但 WebView 先命中最上方的矩形画布。
   // 拿到家具边沿或穿过宠物画布的空白时，让家具本身捕获后续的指针事件。
   function grabThrough(e) {
-    if (e.button || e.ctrlKey || grip || drag) return false;
+    if ((e.button !== 0 && e.button !== 2) || e.ctrlKey || grip || drag) return false;
     const sprite=e.target===pet ? pet : jimi.el.contains(e.target) ? jimi.el.querySelector('canvas') : null;
     if (!sprite) return false;
     const {clientX:px,clientY:py}=e;
@@ -241,10 +241,18 @@ window.createDeskNest = function(life) {
       }
     }
     if (!solid(objects.get(handle.dataset.furniture)?.front) && (solid(sprite) || !solid(item))) return false;
+    if (e.button === 2) {
+      // 右键按下和系统菜单事件都可能命中宠物的透明区域，避免随后被宠物菜单覆盖。
+      e.stopImmediatePropagation();
+      if (e.type === 'pointerdown' || !desk.menuOpen) handle.oncontextmenu(e);
+      else e.preventDefault();
+      return true;
+    }
     e.stopPropagation();
     handle.onpointerdown(e);
     return true;
   }
+  addEventListener('contextmenu', e => { if (e.button === 2) grabThrough(e); }, true);
   // 桌上挪动保留抓取点，从小窝拖出则让实物跟着指针。松手前只改画面。
   function draggable(k,handle,card) {
     handle.onpointerdown=e=>{

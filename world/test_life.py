@@ -193,10 +193,10 @@ def furniture(browser, file):
             }
             nest.toggle(k);
             stepTime(1800);
-            // 收起时扣嘚按距离走回出发点，不再垂直落到地面。
+            // 收起时等待扣嘚跳下、走完返程，确认落地后没有悬空。
             for(let i=0;i<200 && companion.visitingToy && mode==='walk';i++)stepTime(40);
             if (document.querySelector('[data-front], [data-furniture]') || nest.busy || scene) return '未收好';
-            if ((k!=='tree' && rise) || ((k==='mat'||k==='tree') && jimi.state.rise)) return '收起后悬空';
+            if ((k!=='tree' && (rise || dropHeight)) || ((k==='mat'||k==='tree') && jimi.state.rise)) return '收起后悬空';
             if (k==='mat' && test===k && (mode!=='sleep' || jimi.state.act!=='doze')) return '垫子打断了睡眠';
             return 'ok';
         }""",key)

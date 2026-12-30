@@ -1,5 +1,5 @@
 // 基米的家当：猫窝、纸箱、毛线球。大小跟着宠物走。双宠桌面还允许把物件拖到高处。
-window.createHome = function ({ ground, pet, roamLimit, onMove = () => {}, onUse = () => {}, layer = 2147483000 }) {
+window.createHome = function ({ ground, pet, roamLimit, onMenu, onMove = () => {}, onUse = () => {}, layer = 2147483000 }) {
   const px = () => pet.state.scale / .3, T = window.JIMI_THINGS, Z = layer;
   const KIND = { bed: { w: 88, h: 36, at: .8, mid: 124 }, box: { w: 88, h: 34, at: .55, mid: 120 }, ball: { w: 18, h: 18, at: .4 } };
   const out = {}; let inside = null, chase = null, last = 0, coolAt = 0;
@@ -62,7 +62,13 @@ window.createHome = function ({ ground, pet, roamLimit, onMove = () => {}, onUse
     if (layers[1]) lip(layers[1]);
     const o = out[k] = { k, layers, x: clamp(k, (at ?? K.at) * innerWidth), up: roamLimit && Number.isFinite(up) ? up : 0, v: 0 }; let d = null;
     for (const c of layers) {
+      c.oncontextmenu = e => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!d) onMenu(c);
+      };
       c.onpointerdown = e => {
+        if (e.button === 2) return c.oncontextmenu(e);
         if (e.button || d) return;
         e.preventDefault();
         d = { id:e.pointerId, x:e.clientX, y:e.clientY, from:o.x, up:o.up, level:level(o),

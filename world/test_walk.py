@@ -58,6 +58,8 @@ def check(browser, file, width, duo):
         assert steps[4]==2,steps
         # 让路也算一次自动散步，基米靠近时不能反复打断入睡。
         assert page.evaluate("""() => {
+            // 上面的随机模拟可能恰好停在半空，从地面开始测让路。
+            rise=goalRise=dropHeight=dropSpeed=0;
             x=catMid(jimi.state)+size;
             change('idle');
             update(.04);
@@ -73,6 +75,34 @@ def check(browser, file, width, duo):
             for(let i=0;i<154;i++)update(.04);
             return mode==='walk' && goal>x && goal<=catMid(jimi.state)+size*2.5;
         }""")
+    # 用固定抽样覆盖普通行走和偶尔嗅闻。每段路最多低头一次，动作结束后继续看路。
+    if width>=960:
+        sniffs = page.evaluate("""() => {
+            const random=Math.random;
+            let count=0;
+            if(host)follow=false;
+            rise=goalRise=dropHeight=perch=0;
+            try {
+                for(let i=0;i<10;i++){
+                    Math.random=()=>(i+.5)/10;
+                    x=bound(0);
+                    if(i%2)strollTo(w,0);else go(w);
+                    const gait=[];
+                    for(let j=0;j<120;j++){
+                        update(.05);draw(age);
+                        if(mode!=='walk')throw Error('散步提前结束');
+                        gait.push(actor.dataset.gait);
+                    }
+                    const sequence=gait.filter((pose,j)=>pose!==gait[j-1]).join(' ');
+                    if(sequence==='forward')continue;
+                    if(sequence!=='forward turn sniff turn forward' ||
+                       gait.filter(pose=>pose!=='forward').length>20)throw Error(sequence);
+                    count++;
+                }
+            } finally { Math.random=random; }
+            return count;
+        }""")
+        assert 0<sniffs<=3,sniffs
     # 右侧预览默认开启减少动态效果。重新加载，确认待机和行走都在画面上生效。
     page.emulate_media(reduced_motion='reduce')
     page.reload()
@@ -90,7 +120,7 @@ def check(browser, file, width, duo):
     assert abs(page.locator('#pet').bounding_box()['x']-start)>3
     if width>=960:
         page.clock.run_for(1300)
-        assert page.evaluate("actor.dataset.gait==='sniff'")
+        assert page.evaluate("actor.dataset.gait==='forward'")
     page.evaluate('for(let i=0;i<140;i++)update(.04)')
     page.clock.run_for(100)
     assert page.evaluate("actor.dataset.pose==='sleep' && napDuration>0")

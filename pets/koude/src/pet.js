@@ -7,7 +7,7 @@ const buttons=[...document.querySelectorAll('[data-action]')];
 const frames=window.koudeFrames;
 const labels={idle:'发呆中',front:'看着你',walk:'散步中',pat:'好开心',sniff:'闻一闻',flat:'趴平中',sleep:'睡着了',feed:'找吃的',eat:'好好吃',held:'抱抱中',roll:'打个滚'};
 let w,h,base,size,x,goal,dir=1,mode='idle',age=0,phase=0,drag=null,full=false;
-let stroll=null, napDuration=0;
+let stroll=null, napDuration=0, sniffAt=Infinity;
 let likes=3, sound=false, audio, previous=0;
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const bound=n=>clamp(n,size*.54,w-size*.54);
@@ -15,6 +15,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 // perch 是用户放下时离任务栏的高度，缩小窗口时只限制显示位置。
 let perch=0,dropHeight=0,dropSpeed=0;
 let rise=0,goalRise=0;
+const gravity=2100;
 const feetY=()=>Math.max(Math.min(base,size*.9),base-perch-rise);
 const heldY=()=>clamp(drag.y+drag.grip,Math.min(base,size*.9),base);
 function restoreSpot(spot){
@@ -23,8 +24,10 @@ function restoreSpot(spot){
 }
 function descend(){
   if(!perch&&!rise)return;
-  dropHeight+=base-feetY();
-  dropSpeed=0;
+  const feet=feetY();
+  dropHeight=reduced.matches?0:dropHeight+base-feet;
+  // 先轻轻蹬起，再落到地面。靠近屏幕顶边时缩短起跳，避免被裁掉。
+  dropSpeed=-Math.sqrt(2*gravity*clamp(feet-size*.9,0,size*.18));
   perch=rise=goalRise=0;
 }
 function settle(){
@@ -110,6 +113,8 @@ function change(next,face){
   else delete actor.dataset.face;
   mode=next;age=0;idleFrame=-1;
   stroll=null;napDuration=0;
+  // 散步时通常目视前方，偶尔在一段路上安排一次短暂的嗅闻。
+  if(next==='walk')sniffAt=Math.random()<.2?1.2+Math.random()*1.3:Infinity;
   delete actor.dataset.idle;
   delete actor.dataset.gait;
   actor.dataset.mode=mode;
@@ -123,6 +128,8 @@ function change(next,face){
   if(next==='roll')sfx(360,1120);
 }
 function go(to,kind='walk',height=rise){
+  // 目标在地面时可以直接跳下。高处之间仍然斜着走，手动悬浮也不自行解除。
+  if(!perch && height===0 && rise>size*.3)descend();
   goalRise=perch ? 0 : height;
   goal=bound(to);dir=goal>=x?1:-1;
   marker.style.left=goal+'px';positionFood();change(kind);
@@ -158,7 +165,12 @@ function wander(){
 function act(a,snack='apple'){
   if(drag)return;
   if(a==='roll')full=false;
-  if(a==='feed'){
+  if(a==='jump'){
+    goal=x;
+    descend();
+    change('front');
+    if(!host)store.write('spot',JSON.stringify({x:x/w,up:0}));
+  }else if(a==='feed'){
     food.innerHTML=icon(snack);
     const side=x>w/2?-1:1;
     go(x+side*Math.min(w*.19,size*1.25),'feed');
@@ -170,9 +182,19 @@ function act(a,snack='apple'){
 }
 function update(dt){
   if(dropHeight>0){
-    dropSpeed+=2100*dt;
-    dropHeight=reduced.matches?0:Math.max(0,dropHeight-dropSpeed*dt);
-    if(dropHeight>0)return;
+    // 跳向近处的目标，够不到的距离留到落地后再走。腾空时不迈步、不触发到达。
+    const time=(Math.sqrt(dropSpeed**2+2*gravity*dropHeight)-dropSpeed)/gravity;
+    const step=reduced.matches?0:Math.min(dt,time);
+    if(step && (mode==='walk'||mode==='feed')){
+      x+=clamp((goal-x)/time,-size*4,size*4)*step;
+    }
+    if(!reduced.matches && time>dt){
+      dropHeight-=(dropSpeed+gravity*dt/2)*dt;
+      dropSpeed+=gravity*dt;
+      return;
+    }
+    dropHeight=dropSpeed=0;
+    dt-=step;
   }
   if(!game.hasAttribute('data-riding'))age+=dt;
   const held=host?.update(dt);
@@ -181,7 +203,7 @@ function update(dt){
     if(!held && !perch && (host?.idea?.() || wander()))return;
     return nap();
   }
-  if(held)return;
+  if(held||dropHeight)return;
   if(mode==='walk'||mode==='feed'){
     const dx=goal-x, dy=goalRise-rise, remaining=Math.hypot(dx,dy);
     let speed=(host?.speed() ?? 1)*Math.max(96,size)*(mode==='walk' ? 1.14 : 1.34);
@@ -231,11 +253,11 @@ const torso = new Path2D('M0 0 H405 L378 103 L306 169 L301 223 H280 V217 H260 V2
 const muzzle = new Path2D('M226 120 L375 71 H430 V271 H330 V224 L302 219 L266 198 Z');
 function lookAhead(){
   if(host?.onWheel?.()||host?.traveling?.())return 1;
-  // 步伐由路程决定，抬头和嗅闻则按时间交替，让四只脚在转头时继续迈步。
   const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
   if(mode==='feed')return ease(Math.abs(goal-x)/size*1.8);
-  const t=(stroll?age*.76:age)%2.9;
-  return 1-ease((t-.65)/.5)*ease((2.05-t)/.5);
+  if(reduced.matches||host?.speed()>1||age<sniffAt)return 1;
+  const t=age-sniffAt;
+  return 1-ease(t/.38)*ease((.95-t)/.38);
 }
 function stride(){
   const up=lookAhead();
@@ -305,6 +327,7 @@ function draw(t){
   shadow.style.top=marker.style.top=floor+'px';
   food.style.top=(mode==='feed'?Math.max(Math.min(base,size*.9),base-perch-goalRise):floor)+'px';
   const walking=mode==='walk'||mode==='feed';
+  const jumping=dropHeight>0 && !carrying && (walking||mode==='front'||mode==='idle');
   if(mode==='eat')food.style.transform='translate(-50%,-100%) scale('+Math.max(0,1-Math.floor(age*3)/4)+')';
   if(mode==='feed')food.style.transform='translate(-50%,-100%)';
   if(actor.dataset.face){
@@ -327,7 +350,7 @@ function draw(t){
     shadow.style.width=size*.78+'px';
     return;
   }
-  if(mode==='idle'||mode==='front'||mode==='sniff'){
+  if(!jumping && (mode==='idle'||mode==='front'||mode==='sniff')){
     const frame=Math.floor(age/(mode==='idle'?idle.step:.09));
     if(frame===idleFrame)return;
     idleFrame=frame;
@@ -343,11 +366,12 @@ function draw(t){
     return;
   }
   idleFrame=-1;
-  const pose=walking?'walk':mode==='roll'||mode==='held'?'ball':mode;
+  const pose=jumping||mode==='roll'||mode==='held'?'ball':walking?'walk':mode;
   if(actor.dataset.pose!==pose)actor.dataset.pose=pose;
   const [sx,sy,sw,sh,dw]=frames[pose];
   const jump=mode==='roll'?Math.sin(age/1.05*Math.PI)*100:0;
-  shadow.style.opacity=carrying?'.35':String(1-jump/160);
+  const fade=jumping?Math.min(.75,dropHeight/(size*3)):jump/160;
+  shadow.style.opacity=carrying?'.35':String(1-fade);
   shadow.style.width=size*(pose==='ball'?.6:pose==='sniff'?.62:pose==='front'?.72:.88)+'px';
   ctx.clearRect(0,0,520,420);ctx.save();ctx.imageSmoothingEnabled=false;
   ctx.translate(260,418-jump);ctx.scale(dir,1);
@@ -357,7 +381,7 @@ function draw(t){
   if(pose==='ball'){
     ctx.translate(0,-dh/2);ctx.rotate(mode==='roll'?Math.PI*2*age/1.05:Math.sin(t*4)*.09);ctx.translate(0,dh/2);
   }
-  if(walking)stride();
+  if(pose==='walk')stride();
   else ctx.drawImage(atlas,sx,sy,sw,sh,Math.round(-dw/2),-dh,dw,dh);
   ctx.restore();
 }

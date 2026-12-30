@@ -169,6 +169,28 @@ def personal(browser,file):
             reload()
             r=layers.last.bounding_box()
             assert abs(r['y']+r['height']/2-286)<2
+            if key=='box':
+                # 先点空箱后沿，取消后两层都还在。
+                mouse.click(r['x']+r['width']/2,r['y']+r['height']*.16,button='right')
+                expect(page.get_by_role('menuitem',name='使用纸箱')).to_be_visible()
+                page.keyboard.press('Escape')
+                expect(layers).to_have_count(2)
+                if file==ENTRIES[1]:
+                    # 离线版内嵌精灵图，可像 Windows 一样对透明区域做逐像素命中测试。
+                    point=ev("""owner=>{
+                      const r=$('[data-thing=box]').getBoundingClientRect();
+                      const sprite=owner==='jimi'?jimi.el.querySelector('canvas'):pet;
+                      sprite.style.pointerEvents='auto';
+                      if(owner==='jimi')jimi.ride(r.right-12,base-r.bottom);
+                      else companion.ride(r.right+size*.34,base-r.bottom);
+                      stepTime(80);
+                      const px=r.right-r.width*.18,py=r.bottom-7;
+                      return document.elementFromPoint(px,py)===sprite && [px,py];
+                    }""",owner)
+                    assert point,owner
+                    mouse.click(*point,button='right')
+                    expect(page.get_by_role('menuitem',name='收起来',exact=True)).to_be_visible()
+                    reload()
             mouse.click(r['x']+r['width']/2,r['y']+r['height']/2)
             assert ev("""([owner,k])=>{
               const target=JSON.parse(localStorage[owner+'-home']).up[k]*base;
@@ -179,9 +201,23 @@ def personal(browser,file):
               }
               return false;
             }""",[owner,key]),(owner,key)
+            if key in ('bed','box'):
+                # 宠物坐进去后，直接右击前沿也能收起，位置和所有权保留。
+                ev('stepTime(200)')
+                mouse.click(r['x']+r['width']/2,r['y']+r['height']-7,button='right')
+                expect(page.get_by_role('menu',name='家具菜单')).to_have_count(1)
+                page.get_by_role('menuitem',name='收起来',exact=True).click()
+                expect(layers).to_have_count(0)
+                ev('stepTime(8500)')
+                assert ev('!jimi.state.rise && !rise && !companion.visitingToy')
+                reload()
+                expect(layers).to_have_count(0)
+                assert ev("([n,k])=>!!JSON.parse(localStorage[n+'-care']).own[k]",[owner,key])
+                del saved['on'][key]
+                assert ev("n=>deskSave.parse(deskSave.dump())[n].home",owner)==saved
             assert not errors,errors
             page.close()
-    print('PASS',file.name,'both owners, bed, box and ball, cancel, height, saves',flush=True)
+    print('PASS',file.name,'both owners, bed, box and ball, cancel, height, right-click removal, saves',flush=True)
 
 
 def auto_toys(browser,file):
@@ -238,9 +274,20 @@ def return_to_spot(browser,file):
             localStorage['koude-home']=JSON.stringify(room);
             return 'reload';
           } else nest.use(test==='sleep'?'bedroll':['bowl','mat'].includes(test)?test:'wheel',false,'buddy');
-          if(dropHeight||Math.abs(base-feetY()-initial)>1||mode!=='walk')return '先落地';
-          stepTime(240);
-          if(dropHeight || x<=at || rise<initial-30)return '没有直接斜着走';
+          if(test==='ball'){
+            // 地面传球先跳下，途中不踏步，到地面后再走完剩余距离。
+            const startPhase=phase;
+            if(dropHeight!==initial||perch||rise)return '没有从原高度跳下';
+            stepTime(240);
+            if(dropHeight<=0||dropHeight>=initial||x<=at||phase!==startPhase||
+               actor.dataset.pose!=='ball'||scene.playing)return '空中动作错误';
+            stepTime(600);
+            if(dropHeight||rise||phase===startPhase||mode!=='walk')return '落地后没有继续走';
+          }else{
+            if(dropHeight||Math.abs(base-feetY()-initial)>1||mode!=='walk')return '先落地';
+            stepTime(240);
+            if(dropHeight || x<=at || rise<initial-30)return '没有直接斜着走';
+          }
           if(test==='change')nest.use('bowl',false,'buddy');
           if(test==='drag'){
             nest.stop(); x=goal=380;perch=155;rise=goalRise=0;

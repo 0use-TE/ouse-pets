@@ -2,7 +2,7 @@ use super::*;
 use serde_json::{json, Value};
 use std::{fs, path::PathBuf};
 
-const PREVIOUS: &str = "1.0.1";
+const PREVIOUS: &str = "1.0.2";
 
 // 使用正式配置中的公钥和地址。测试版本只影响内存中的模拟应用。
 fn app(version: &str) -> tauri::App<tauri::test::MockRuntime> {

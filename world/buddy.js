@@ -76,7 +76,21 @@ function makeCompanion(native) {
     if (busy()) return notice('扣嘚 · '+busy());
     stop();
     if (key === 'feed') { const reason = feed(snacks[0],to,height); if (reason) notice(reason); return; }
-    if (key === 'come') { go(to); marker.hidden = false; return; }
+    if (key === 'jump' || key === 'come') {
+      // 主动下地会替换原来的悬浮点，不能再被家具或旧返程带回去。
+      anchor=null;
+      home.lift();
+      nest.lift('buddy');
+      if (key === 'jump') {
+        act('jump');
+        store('spot',{x:x/w,up:0});
+        return;
+      }
+      descend();
+      go(to);
+      marker.hidden=false;
+      return;
+    }
     if (key === 'run') { fast = true; act('walk'); return; }
     act(key);
   }
@@ -132,6 +146,7 @@ function makeCompanion(native) {
   }
   const home = createHome({
     ground, layer:2147483001, roamLimit,
+    onMenu: el => desk.thingMenu(el,home,putAway),
     pet:{
       el:game,
       get state() {
@@ -143,7 +158,11 @@ function makeCompanion(native) {
         visitToy();
         visit = v; go(v.x + 121*scale(),'walk',v.rise); return true;
       },
-      descend:backToSpot,
+      descend() {
+        // 被直接放进箱子的睡宠没有返程，收起箱子后也要落地。
+        if (anchor) backToSpot();
+        else if (!perch && !busy()) descend();
+      },
       cancelVisit(v) {
         if (visit!==v) return false;
         visit=null;
@@ -164,13 +183,18 @@ function makeCompanion(native) {
     onMove(k,at,up) { room.at[k]=at; (room.up??={})[k]=up; store('home',room); },
     onUse(k) { if (k === 'caught') { care.on('play'); change('roll'); } }
   });
+  function putAway(key) {
+    room.on[key] = false;
+    store('home',room);
+    home.hide(key);
+  }
   function furniture([key,,price]) {
+    if (room.on[key]) return putAway(key);
     if (busy()) return notice('扣嘚 · '+busy());
     if (!care.get(key,price)) return notice('扣嘚还差 '+(price-now.fish)+' 金币');
     stop();
-    room.on[key] = !room.on[key];
+    room.on[key] = true;
     store('home',room);
-    if (!room.on[key]) return home.hide(key);
     home.show(key,room.at[key],room.up?.[key]); home.use(key,true);
   }
 
@@ -249,7 +273,6 @@ function makeCompanion(native) {
     }
     if (journey) return;
     if (focusing()) return notice('扣嘚在陪你专注');
-    if (!busy()) descend();
     command('come',w/2);
   }
   function endFocus(done) {
@@ -376,6 +399,7 @@ function makeCompanion(native) {
       bookItem('snacks'),
       { name:'动作',sub:() => [
         action('摸摸头','pat'),'-',action('打个滚','roll'),action('散步','walk'),action('跑一跑','run'),
+        ...(perch || rise ? [action('跳到地上','jump')] : []),
         action('探头','sniff'),action(mode==='flat'?'站起来':'趴平','flat'),action(mode==='sleep'?'叫醒':'打瞌睡','sleep'),'-',
         { name:focusing()?'结束专注':'陪我专注',note:focusing()?'剩 '+Math.ceil((focus-Date.now())/60000)+' 分钟':'25 分钟',
           run:() => focusing()?endFocus(false):runTask('focus') },

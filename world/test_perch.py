@@ -1,8 +1,44 @@
 """检查拖放、悬浮、吸附及回到地面的交互。"""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from test_life import load
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def check_jump(browser, file):
+    page, errors = load(browser, file, manual=True, simulate=True)
+    ev = page.evaluate
+    ev("""life.prefs.social=life.prefs.avoid=life.prefs.useHome=false;
+        jimi.stay=true; jimi.do('idle'); x=goal=670; perch=280; companion.dropped();
+        change('front'); stepTime(80);""")
+    # 距离近时直接落到目标点，空中缩成球，不播放走路动画。
+    assert ev("""() => {
+        const startPhase=phase;
+        companion.command('come',760);
+        stepTime(80);
+        if(dropHeight<=280 || x<=670 || x>=760 || actor.dataset.pose!=='ball')return false;
+        stepTime(680);
+        return !dropHeight && !rise && !perch && x===760 && phase===startPhase && mode==='front';
+    }""")
+    # 玩完从高处跳回地面时被抱走，应停在新的悬浮点。
+    ev("""companion.visitToy(); companion.ride(710,310); companion.backToSpot();
+          stepTime(240)""")
+    assert ev('dropHeight>0 && companion.visitingToy')
+    px, py = ev('[x,pet.getBoundingClientRect().bottom-size*.36]')
+    page.mouse.move(px,py)
+    page.mouse.down()
+    page.mouse.move(590,230,steps=4)
+    page.mouse.up()
+    ev('stepTime(1800)')
+    assert ev("""!dropHeight && !companion.visitingToy && perch>300 && Math.abs(x-590)<2 &&
+                 JSON.parse(localStorage['koude-spot']).up===perch""")
+    page.emulate_media(reduced_motion='reduce')
+    ev("companion.command('jump'); stepTime(40)")
+    assert ev("!perch && !rise && !dropHeight && pet.getBoundingClientRect().bottom===base")
+    assert not errors, errors
+    page.close()
+    print('PASS',file.name,'short jump, interrupted return and reduced motion',flush=True)
 
 
 def check_layers(browser, file):
@@ -132,6 +168,18 @@ def check(browser, file, duo, touch=False):
     drag_to(750,top+7)
     at_height(top)
     page.click('#apps [aria-label="便签"]' if duo else '#tasks [data-app=note]')
+    # 主动跳下只改高度，刷新后也不会回到窗沿。
+    pet.click(button='right')
+    if duo:
+        page.get_by_role('menuitem',name='动作').click()
+    page.get_by_text('跳到地上',exact=True).click()
+    at_height(642)
+    assert page.evaluate('!perch && !rise && !dropHeight && Math.abs(x-750)<2')
+    page.reload()
+    page.wait_for_function('previous>0')
+    at_height(642)
+    assert abs(page.evaluate('x')-750)<2
+    drag_to(750,225)
     drag_to(790,638)
     at_height(642)
     assert page.evaluate('perch===0')
@@ -152,6 +200,7 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         browser=pw.chromium.launch()
         for file in [ROOT/'index.html',ROOT/'dist/小小同桌.html']:
+            check_jump(browser,file)
             check_layers(browser,file)
             check(browser,file,True)
             check(browser,file,True,True)
